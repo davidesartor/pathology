@@ -32,6 +32,8 @@ These are loaded at runtime from their original sources and are not redistribute
 | OpenSeadragon 5.0.1 | jsDelivr | BSD-3-Clause |
 | geotiff.js 3.0.5 | jsDelivr | MIT |
 | @cornerstonejs/codec-openjpeg 1.3.6 (OpenJPEG) | jsDelivr | MIT (OpenJPEG: BSD-2-Clause) |
+| jpegxr 0.3.0 (Microsoft jxrlib), loaded only for JPEG XR slides | jsDelivr | BSD-3-Clause |
+| @jsquash/jxl 1.3.0 (libjxl), loaded only for JPEG XL slides | jsDelivr | Apache-2.0 (libjxl: BSD-3-Clause) |
 | onnxruntime-web 1.30.0 (annotator only) | jsDelivr | MIT |
 | HoVer-NeXt weights, Lizard/PanNuke ([Zenodo 10635618](https://zenodo.org/records/10635618)) | Zenodo | CC BY-NC-SA 4.0 (non-commercial) |
 | HoVer-NeXt weights, PUMA melanoma ([Zenodo 15526308](https://zenodo.org/records/15526308)) | Zenodo | CC BY 4.0 |

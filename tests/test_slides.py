@@ -23,6 +23,16 @@ def test_tiff_tiles_are_exact(app: Page, tiffs, name):
             np.testing.assert_array_equal(got[..., :3], level[y * TILE:(y + 1) * TILE, x * TILE:(x + 1) * TILE], err_msg=f"1/{downsample} tile {x},{y}")
 
 
+@pytest.mark.parametrize("name", ["zstd", "webp", "jpegxl", "jpegxr", "jpeg2000"])
+def test_tiff_codecs(app: Page, codec_tiffs, name):
+    """Zstandard, WebP, JPEG XL, JPEG XR and JPEG 2000 tiles decode to their exact pixels."""
+    path, levels = codec_tiffs[name]
+    open_files(app, path)
+    for downsample, level in zip([1, 2], levels):
+        got = read_tile(app, downsample, 0, 0)
+        np.testing.assert_array_equal(got[..., :3], level[:TILE, :TILE], err_msg=f"1/{downsample}")
+
+
 def test_ycbcr_jpeg_tiles_are_converted_to_rgb(app: Page, tiffs):
     """JPEG tiles tagged YCbCr, as some SVS and other TIFFs store them, show their colours, not their raw components (which look red)."""
     path, _ = tiffs["pages_jpeg"]

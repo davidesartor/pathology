@@ -159,6 +159,15 @@ def tiffs(tmp_path_factory) -> dict[str, tuple[Path, list[np.ndarray]]]:
 
 
 @pytest.fixture(scope="session")
+def codec_tiffs(tmp_path_factory) -> dict[str, tuple[Path, list[np.ndarray]]]:
+    """Small lossless TIFFs in the codecs that need more than geotiff.js's defaults: name -> (path, stored levels)."""
+    folder = tmp_path_factory.mktemp("codecs")
+    codecs = {"zstd": None, "webp": {"lossless": True}, "jpegxl": {"lossless": True}, "jpegxr": {"level": 1.0}, "jpeg2000": {"reversible": True}}
+    return {name: (folder / f"{name}.tiff", write_tiff(folder / f"{name}.tiff", pattern(700, 900, 13), 2, subifds=False, compression=name, compressionargs=args))
+            for name, args in codecs.items()}
+
+
+@pytest.fixture(scope="session")
 def mrxs(tmp_path_factory) -> dict[str, Path]:
     """name -> MRXS slide folder: a plain camera grid, and stitched overlapping photos with one never scanned."""
     root = tmp_path_factory.mktemp("mrxs")

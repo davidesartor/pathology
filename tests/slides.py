@@ -25,13 +25,14 @@ def halve(image: UInt8[np.ndarray, "H W 3"]) -> UInt8[np.ndarray, "h w 3"]:
     return reduce(image[:height, :width].astype(np.float32), "(h a) (w b) c -> h w c", "mean", a=2, b=2).round().astype(np.uint8)
 
 
-def write_tiff(path: Path, image: UInt8[np.ndarray, "H W 3"], levels: int, subifds: bool, compression: str, mpp: float = 0.25) -> list[np.ndarray]:
+def write_tiff(path: Path, image: UInt8[np.ndarray, "H W 3"], levels: int, subifds: bool, compression: str, mpp: float = 0.25,
+               compressionargs: dict | None = None) -> list[np.ndarray]:
     """Tiled pyramid as OME-style SubIFDs or SVS-style further pages; returns the stored levels."""
     pyramid = [image]
     for _ in range(levels - 1):
         pyramid.append(halve(pyramid[-1]))
     resolution = (1e4 / mpp, 1e4 / mpp)
-    options = dict(tile=(256, 256), photometric="rgb", compression=compression)
+    options = dict(tile=(256, 256), photometric="rgb", compression=compression, compressionargs=compressionargs)
     with tifffile.TiffWriter(path, bigtiff=False) as tiff:
         tiff.write(pyramid[0], subifds=levels - 1 if subifds else 0, resolution=resolution, resolutionunit="CENTIMETER", **options)
         for level in pyramid[1:]:
