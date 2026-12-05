@@ -1,0 +1,31 @@
+  /* the annotator's own: detection, layers and their classes, dots */
+  button.add { background: none; border-style: dashed; color: var(--muted); }
+  @media (hover: hover) { button.add:hover { color: var(--fg); } }
+  .card select { width: 100%; }
+  .card select + select { margin-top: 6px; }
+  .hint { bottom: 76px; left: 50%; transform: translateX(-50%); margin: 0; padding: 4px 12px; white-space: nowrap; }
+  .layers > label, .uncertainty label { display: flex; align-items: center; gap: 8px; padding: 2px 0; cursor: pointer; }
+  .layers > label input[type=checkbox] { margin: 0; }
+  .uncertainty input[type=range] { flex: 1; }
+  .swatch { flex: none; width: 12px; height: 12px; border-radius: 3px; }
+  .class-edit input[type=text] { min-height: 30px; padding: 4px 8px; background: var(--raised); border: 1px solid var(--line); border-radius: 7px; }
+  .layers h4 { display: flex; align-items: center; gap: 2px; margin: 12px 0 4px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; font-weight: 500; }
+  .layers h4 span { margin-right: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .layers h4 button { min-height: 24px; padding: 0 6px; background: none; border: none; color: var(--faint); }
+  @media (hover: hover) { .layers h4 button:hover { color: var(--fg); background: var(--raised); } }
+  .layers button.review { width: 100%; margin: 4px 0; }
+  .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 4px 0; }
+  .choices button { display: flex; align-items: center; gap: 6px; text-align: left; overflow: hidden; }
+  .choices kbd { color: var(--faint); font: inherit; }
+  .dot-classes span:nth-child(3) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .new-dot-class { display: flex; gap: 4px; margin: 6px 0; }
+  .new-dot-class input { flex: 1; min-width: 0; min-height: 30px; padding: 4px 8px; background: var(--raised); border: 1px solid var(--line); border-radius: 7px; }
+  .stats { white-space: pre-line; font-variant-numeric: tabular-nums; }
+  .per-roi { margin-top: 6px; overflow-x: auto; }
+  .per-roi table { width: 100%; border-spacing: 0; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--muted); }
+  .per-roi td { padding: 1px 0 1px 10px; text-align: right; white-space: nowrap; }
+  .per-roi td:first-child { min-width: 110px; padding-left: 0; text-align: left; white-space: normal; position: sticky; left: 0; background: var(--panel); }
+  .per-roi tr:first-child td { color: var(--fg); font-weight: 500; }
+  .areas:not(:empty)::before { content: "Measurements"; }
+  .adders { margin-top: 14px; padding-top: 6px; border-top: 1px solid var(--line); }
+  @media (max-width: 760px), (max-height: 500px) { .hint { bottom: 64px; } }

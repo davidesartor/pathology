@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- built from src/ by build.py: edit there, not here -->
+<!-- slides never leave this device: the page may only download its pinned libraries and the model weights -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net/npm/openseadragon@5.0.1/ https://cdn.jsdelivr.net/npm/geotiff@3.0.5/ https://cdn.jsdelivr.net/npm/@cornerstonejs/codec-openjpeg@1.3.6/ https://cdn.jsdelivr.net/npm/onnxruntime-web@1.30.0/; worker-src blob:; connect-src blob: https://cdn.jsdelivr.net/npm/@cornerstonejs/codec-openjpeg@1.3.6/ https://cdn.jsdelivr.net/npm/onnxruntime-web@1.30.0/ https://zenodo.org/api/records/; img-src blob: data: https://cdn.jsdelivr.net/npm/openseadragon@5.0.1/; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>Slide annotator</title>
+<style>
+{{include core.css}}
+{{include annotator.css}}
+</style>
+</head>
+<body class="empty">
+{{include dialogs.html}}
+<div id="panes"></div>
+{{include pane.html}}
+{{include side.html}}
+{{include popovers.html}}
+{{include inputs.html}}
+<input id="files" type="file" accept=".geojson,.json" multiple hidden>
+<input id="folder" type="file" webkitdirectory hidden>
+<input id="roi-file" type="file" accept=".geojson,.json" hidden>
+{{include libraries.html}}
+<!-- detection's helpers, shared with its worker, which is made from this script's text -->
+<script id="nuclei-lib">
+{{include nuclei-lib.js}}
+</script>
+<script id="models" type="application/json">{{include models.json}}</script>
+<script>
+{{bundle main.js}}
+</script>
+</body>
+</html>

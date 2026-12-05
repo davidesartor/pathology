@@ -1,0 +1,32 @@
+<div class="card" data-part="detect" hidden>
+      <h3>Detect nuclei</h3>
+      <select data-part="model" aria-label="model" title="the published nuclei model to run (HoVer-NeXt or CellViT++); it is downloaded once and kept in the browser"></select>
+      <select data-part="views" aria-label="views" title="each view is the image flipped or rotated; averaging more views is a little more accurate and proportionally slower">
+        <option value="1">1 view (fastest)</option>
+        <option value="2">2 views</option>
+        <option value="4">4 views</option>
+        <option value="8">8 views (as published, slowest)</option>
+      </select>
+      <div class="buttons">
+        <button data-part="run-model" class="primary" title="finds the nuclei in the ROIs and annotations shown on this slide, or in the current view if there are none; runs on other slides wait their turn, and removing the layer stops one">Detect nuclei</button>
+      </div>
+      <p data-part="model-status" class="note" hidden></p>
+    </div>
+    <div class="layers" data-part="layers"></div>
+    <div class="uncertainty" data-part="uncertainty" hidden>
+      <h3>Class uncertainty</h3>
+      <label title="divides each nucleus's class logits before the softmax, and nuclei are drawn as opaque as their most likely class is probable: 0 draws them all opaque, higher values fade the less confident">temperature <input data-part="temperature" type="range" min="0" max="4" step="0.05" value="0"><span data-part="temperature-value" class="count"></span></label>
+      <label hidden title="nuclei whose two most likely classes are closer than this, in probability, are ringed in white">margin below <input data-part="margin" type="range" min="0" max="1" step="0.05" value="0.3"><span data-part="margin-value" class="count"></span></label>
+    </div>
+    <div class="areas" data-part="areas"></div>
+    <div class="adders">
+      <div class="buttons" data-part="layer-buttons" hidden>
+        <button data-part="add-files" class="add" title="one layer per file">Add GeoJSON</button>
+        <button data-part="add-folder" class="add" title="one layer from every GeoJSON in the folder, e.g. prediction chunks; files written there later are added as they appear">Add folder</button>
+      </div>
+      <div class="buttons" data-part="roi-buttons" hidden>
+        <button data-part="load-roi" class="add" title="add the regions in a GeoJSON file (e.g. saved ROIs or QuPath annotations) to this slide's ROIs">Load ROI</button>
+        <button data-part="save-roi" title="save the regions drawn on this slide as a GeoJSON file (QuPath annotations)" disabled>Save ROIs</button>
+      </div>
+      <p data-part="drop-hint" class="note">Slides, GeoJSON files and folders can also be dropped anywhere.</p>
+    </div>

@@ -217,7 +217,7 @@ def test_pen_strokes_follow_the_pen(app: Page, tiffs, browser_name):
     app.evaluate("viewer.viewport.zoomTo(viewer.viewport.imageToViewportZoom(1), null, true)")
     app.click("#highlight, #draw-roi")
     app.click("#highlight-mode [data-value=paint], #roi-mode [data-value=paint]")
-    app.evaluate("typeof changeBrush === 'function' ? changeBrush({size: 20}) : changeROIMode({brushSize: 20})")  # 10 slide px across a radius
+    app.evaluate("changeBrush({size: 20})")  # 10 slide px across a radius
     cdp = app.context.new_cdp_session(app)
 
     def pen(kind, x, y):
@@ -229,7 +229,7 @@ def test_pen_strokes_follow_the_pen(app: Page, tiffs, browser_name):
     for step in range(1, 21):
         pen("mouseMoved", 500, 300 + 10 * step)
     pen("mouseReleased", 500, 500)
-    area = "(typeof drawnLayer === 'function' ? drawnLayer().drawn : slide.areas.flatMap(area => area.rings)).map(ringArea).reduce((a, b) => a + b, 0)"
+    area = "(typeof drawnLayer === 'function' ? drawnLayer(slide).drawn : slide.areas.flatMap(area => area.rings)).map(ringArea).reduce((a, b) => a + b, 0)"
     stroke = 400 * 20 + np.pi * 10 ** 2  # two sides of the square, not its diagonal
     assert app.evaluate(area) == pytest.approx(stroke, rel=0.05)
 

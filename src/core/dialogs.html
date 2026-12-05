@@ -1,0 +1,19 @@
+<dialog class="disclaimer" id="disclaimer">
+  <h2>Research use only</h2>
+  <p>Not for diagnosis or clinical decisions. Provided as is, without warranty. <a href="https://github.com/davidesartor/pathology#disclaimer" target="_blank" rel="noopener">Details</a></p>
+  <form method="dialog"><button autofocus>I understand</button></form>
+</dialog>
+<dialog class="disclaimer associated-view" id="associated-view">
+  <h2></h2>
+  <canvas></canvas>
+  <form method="dialog"><button type="button" data-rotate title="turn the image a quarter turn clockwise">Rotate</button> <button autofocus>Close</button></form>
+</dialog>
+<dialog class="disclaimer calibration" id="calibration">
+  <h2>Calibrate screen</h2>
+  <p>Hold one of these against the screen and slide until the outline matches it. The longer it is, the more precise.</p>
+  <div class="seg" id="calibration-reference"><button data-value="cm">1 cm</button><button data-value="inch">1 inch</button><button data-value="usbc" title="the metal tip of a USB-C plug">USB-C</button><button data-value="lightning" title="the tip of a Lightning plug">Lightning</button></div>
+  <div class="reference"><div id="calibration-shape"></div></div>
+  <input type="range" id="calibration-scale" min="2.5" max="10" step="0.005">
+  <p id="calibration-value"></p>
+  <form method="dialog"><button value="default">Default</button><button value="cancel">Cancel</button><button value="save" autofocus>Save</button></form>
+</dialog>

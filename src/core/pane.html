@@ -1,0 +1,48 @@
+<!-- one per pane; the first pane's parts also get their data-part as id. Its sidebar section moves into the sidebar -->
+<template id="pane-template">
+<div class="pane">
+  <div class="osd" data-part="viewer"></div>
+  <div class="slidebar hud box" data-part="slidebar">
+    <div class="tabs" data-part="tabs" role="tablist" hidden></div>
+    <button data-part="split" title="a second pane on the right, with its own slide, view and tools">Side by side</button>
+    <button data-part="link" title="pan, zoom, rotate and flip both panes together">Link views</button>
+    <button data-part="open-slide" title="TIFF or SVS slides on this computer; they are read in place, never uploaded. For MRXS, use Open folder">Open slide</button>
+    <button data-part="open-slide-folder" title="every TIFF, SVS or MRXS slide in a folder, listed at once; each is read when picked. An MRXS slide is the folder beside its .mrxs file">Open folder</button>
+  </div>
+  <p class="no-slides hud box" data-part="no-slides" hidden>Open a slide (.tiff, .svs, or an .mrxs folder) to start, or drop {{include droppable.html}} anywhere.</p>
+  <p class="loading hud box" data-part="loading" hidden></p>
+{{include pane-extras.html}}
+{{include tools.html}}
+{{include scope-bar.html}}
+  <section class="pane-side" data-part="pane-side">
+    <h2 class="pane-name" data-part="pane-name"></h2>
+    <div class="card toolopts" data-part="toolopts" hidden>
+      {{include draw-options.html}}
+      <div data-options="measure" hidden>
+        <h3>Measure</h3>
+        <p class="note">Drag a line, or click its two ends. Shift keeps it level or upright. Backspace undoes, Esc stops. Two fingers pan, pinch zooms.</p>
+        <div class="buttons"><button data-part="measure-undo" title="undo the last change; Backspace also does">Undo</button></div>
+      </div>
+      <label class="fingers-draw" data-part="fingers-draw-row" title="turns off once a pencil has drawn: then only the pencil draws, one finger pans and a palm resting on the screen is ignored" hidden><input data-part="fingers-draw" type="checkbox" checked>Fingers draw</label>
+      <div data-options="capture" hidden>
+        <h3>Capture</h3>
+        <p class="note">Drag the frame to move it and its corners to resize it, or type its size; drag outside it to pan. Enter saves, Esc closes.</p>
+        <div class="option">Shape</div>
+        <div class="seg" data-part="capture-shape"><button data-value="free">Free</button><button data-value="1:1">1:1</button><button data-value="4:3">4:3</button><button data-value="3:2">3:2</button><button data-value="16:9">16:9</button><button data-part="capture-turn" title="swap width and height">⤾</button></div>
+        <div class="option">Size (µm)</div>
+        <div class="dims"><input type="text" inputmode="decimal" data-part="capture-width" title="width in µm; Enter sets it">×<input type="text" inputmode="decimal" data-part="capture-height" title="height in µm; Enter sets it"></div>
+        <div class="option">Scale bar</div>
+        <div class="seg" data-part="capture-corner"><button data-value="top-left" title="top left">↖</button><button data-value="top-right" title="top right">↗</button><button data-value="bottom-left" title="bottom left">↙</button><button data-value="bottom-right" title="bottom right">↘</button><button data-value="none">None</button></div>
+        <div class="option">Format</div>
+        <div class="seg" data-part="capture-format"><button data-value="png" title="lossless">PNG</button><button data-value="jpeg" title="smaller file, slightly lossy">JPEG</button></div>
+        <div class="option">Resolution</div>
+        <div class="seg" data-part="capture-resolution"><button data-value="1" title="one image px per slide px">Full</button><button data-value="2">½</button><button data-value="4">¼</button><button data-value="8">⅛</button></div>
+        <p class="capture-size" data-part="capture-size"></p>
+        <div class="buttons"><button data-part="capture-save" class="primary">Save</button></div>
+      </div>
+    </div>
+    {{include pane-layers.html}}
+    <details class="metadata" data-part="metadata" hidden><summary>Slide info</summary><table></table><div class="associated" data-part="associated"></div></details>
+  </section>
+</div>
+</template>

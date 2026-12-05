@@ -57,7 +57,7 @@ def test_dots_are_placed_changed_and_undone(annotator: Page, tiffs):
     assert dot_counts(annotator) == {"Tumor": 3, "Lymphocyte": 4, "Mitosis": 1}
     assert annotator.evaluate("layers.find(layer => layer.dotTool).classes.get('Mitosis').color") == [60, 190, 90]  # the first colour no class has
     annotator.keyboard.press("Escape")
-    assert annotator.evaluate("!dotting")
+    assert annotator.evaluate("!panes[0].tool")
 
 
 def test_dots_counted_inside_rois(annotator: Page, tiffs, tmp_path):

@@ -1,0 +1,15 @@
+<div data-options="roi" hidden>
+  <h3>Draw ROI</h3>
+  <div class="seg" data-part="roi-mode"><button data-value="outline" title="draw each ROI's outline">Outline</button><button data-value="paint" title="paint ROIs with a brush">Paint</button><button data-value="erase" title="erase parts of the ROIs with a brush">Erase</button></div>
+  <label class="brush" data-part="brush" title="the brush's width on screen">brush <input data-part="brush-size" type="range" min="10" max="200" step="1"></label>
+  <p class="note" data-part="outline-help">Click to place corners, or hold and drag to trace. Close with Enter, a double-click or a click on the first corner. A shape drawn inside another is an exclusion zone. Backspace undoes, Esc cancels. Two fingers pan, pinch zooms.</p>
+  <p class="note" data-part="paint-help">Drag to paint; a stroke joins the ROIs it touches, and a gap left inside one is an exclusion zone. Zoom in for finer edges. Backspace undoes, Esc stops. Two fingers pan, pinch zooms.</p>
+  <div class="buttons"><button data-part="roi-undo" title="undo the last change; Backspace also does">Undo</button></div>
+</div>
+<div data-options="dots" hidden>
+  <h3>Dots</h3>
+  <div class="choices dot-classes" data-part="dot-classes"></div>
+  <div class="new-dot-class" data-part="new-dot-class"><input type="text" data-part="dot-class-name" placeholder="new class name" aria-label="new class name" spellcheck="false"><button data-part="add-dot-class" title="add a class to place dots of; its colour and name can be changed in the layers">Add class</button></div>
+  <p class="note">Click to place a dot of the chosen class; click a dot to give it that class, or to remove it if it has it already. Keys 1–9 choose the class. Drag to pan. Backspace undoes, Esc stops. The counts are in the layers, inside the ROIs shown.</p>
+  <div class="buttons"><button data-part="dots-undo" title="undo the last change; Backspace also does">Undo</button></div>
+</div>

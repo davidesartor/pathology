@@ -1,0 +1,20 @@
+<div id="settings" class="box pop" hidden>
+  <h2>Microscope and screen</h2>
+  <p class="note">Set once per microscope and screen; the objective buttons use them to match what the eyepiece shows.</p>
+  <div class="field"><span title="the number before the slash on the eyepiece, e.g. 10 for 10×/22">Eyepiece power</span><div class="seg" id="eyepiece-power"><button data-value="10">10×</button><button data-value="12.5">12.5×</button><button data-value="15">15×</button><button data-value="20">20×</button></div></div>
+  <div class="field"><span title="the number after the slash on the eyepiece, e.g. 22 for 10×/22; used by the microscope field">Field number</span><div class="seg" id="field-number"><button data-value="18">18</button><button data-value="20">20</button><button data-value="22">22</button><button data-value="25">25</button><button data-value="26.5">26.5</button></div></div>
+  <div class="field"><span>Screen</span><button id="calibrate" title="match a ruler or a plug held against the screen, so the magnifications know the screen's pixel size">Calibrate screen</button></div>
+</div>
+<div id="help" class="box pop" hidden>
+  <h2>Moving around</h2>
+  <dl>
+    <dt>Drag</dt><dd>Pan (with the Pan tool)</dd>
+    <dt>Scroll, pinch</dt><dd>Zoom</dd>
+    <dt>Click, <kbd>Shift</kbd>-click</dt><dd>Zoom in, out (with the Pan tool)</dd>
+    <dt><kbd>R</kbd>, <kbd>Shift</kbd>+<kbd>R</kbd></dt><dd>Turn 90°</dd>
+    <dt><kbd>F</kbd></dt><dd>Flip left to right</dd>
+    <dt><kbd>0</kbd></dt><dd>Whole slide</dd>
+    <dt><kbd>Esc</kbd></dt><dd>Leave the tool</dd>
+  </dl>
+  <p class="note keys">Keys work once the slide has been clicked. Each tool lists its own keys when picked.</p>
+</div>

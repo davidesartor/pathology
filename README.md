@@ -41,6 +41,20 @@ These are loaded at runtime from their original sources and are not redistribute
 
 The model weights are downloaded into your browser only when you choose to run detection. Their licences (some non-commercial) apply to that use. If you use their outputs in a publication, cite the original model papers.
 
+## Development
+
+The two pages are built from `src/`; edit there, never the built files, then run
+
+```bash
+python build.py
+```
+
+and commit `slide-viewer.html` and `slide-annotator.html` along with the change (the tests fail if they are stale). The build needs only Python: it pastes the parts together, so each page stays one file that works when opened from disk.
+
+- `src/core/` is what both pages share. A page is one or two **panes** (`pane.js`), each showing a slide in its own viewer with one **tool** on at a time (`tool-*.js`); the slide readers are `tiff.js` and `mrxs.js`, and `state.js` lists the hooks a page adds to.
+- `src/viewer/` adds highlights. `src/annotator/` adds layers of nuclei, ROIs and dots over each slide, and nucleus detection (`nuclei-lib.js` is shared with its worker, `models.json` holds the model graphs).
+- Each page's `page.html` is its shell, with `{{include file}}` for markup and styles and `{{bundle main.js}}` for its script: the ES modules `main.js` imports, joined into one classic script, since browsers do not load modules from a page opened as a file. So modules import with `import {a, b} from "./file.js";` on one line, export only named top-level declarations, and share one namespace.
+
 ## Tests
 
 ```bash
