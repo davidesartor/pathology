@@ -23,6 +23,18 @@ def test_tiff_tiles_are_exact(app: Page, tiffs, name):
             np.testing.assert_array_equal(got[..., :3], level[y * TILE:(y + 1) * TILE, x * TILE:(x + 1) * TILE], err_msg=f"1/{downsample} tile {x},{y}")
 
 
+def test_ycbcr_jpeg_tiles_are_converted_to_rgb(app: Page, tiffs):
+    """JPEG tiles tagged YCbCr, as some SVS and other TIFFs store them, show their colours, not their raw components (which look red)."""
+    path, _ = tiffs["pages_jpeg"]
+    reference = openslide.OpenSlide(path)
+    open_files(app, path)
+    for level, downsample in enumerate([1, 2]):
+        for x, y in [(0, 0), (3, 2)]:
+            got = read_tile(app, downsample, x, y)[..., :3].astype(int)
+            want = np.asarray(reference.read_region((x * TILE * downsample, y * TILE * downsample), level, got.shape[1::-1]))[..., :3].astype(int)
+            assert np.abs(got - want).mean() < 1.5, f"1/{downsample} tile {x},{y}"  # chroma is upsampled a little differently
+
+
 @pytest.mark.parametrize("name", ["plain", "large"])
 def test_ndpi_tiles_match_openslide(app: Page, ndpis, name):
     """Each level's screen tiles are its restart intervals decoded as OpenSlide decodes them, past 4 GB too; other focal planes are skipped."""

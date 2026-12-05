@@ -444,7 +444,24 @@ function decodedTile(image, tx, ty, decoder) {
   if (decodedTiles.size > DECODED_TILES) decodedTiles.delete(decodedTiles.keys().next().value);
   return tile;
 }
+// geotiff.js's JPEG decoder returns the components as stored. Aperio's RGB-tagged JPEGs are stored as RGB, but JPEGs tagged YCbCr
+// (photometric 6), as other scanners and converters write them, are converted here as JPEG defines it, or they turn red
+function fromYCbCr(rgba) {
+  for (let i = 0; i < rgba.length; i += 4) {
+    const [y, cb, cr] = [rgba[i], rgba[i + 1] - 128, rgba[i + 2] - 128];
+    rgba[i] = y + 1.402 * cr;
+    rgba[i + 1] = y - 0.344136 * cb - 0.714136 * cr;
+    rgba[i + 2] = y + 1.772 * cb;
+  }
+  return rgba;
+}
 async function readRGBA(image, left, top, right, bottom) {
+  const pixels = await readStoredRGBA(image, left, top, right, bottom);
+  const directory = image.fileDirectory;
+  if (directory.getValue("PhotometricInterpretation") === 6 && directory.getValue("Compression") === 7) fromYCbCr(pixels.data);
+  return pixels;
+}
+async function readStoredRGBA(image, left, top, right, bottom) {
   const directory = image.fileDirectory;
   const samples = image.getSamplesPerPixel();
   const bytes = [...Array(samples).keys()].every(sample => image.getBitsPerSample(sample) === 8 && image.getSampleFormat(sample) === 1);

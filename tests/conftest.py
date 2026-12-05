@@ -154,6 +154,7 @@ def tiffs(tmp_path_factory) -> dict[str, tuple[Path, list[np.ndarray]]]:
     return {
         "ome_zlib": (folder / "ome_zlib.ome.tiff", write_tiff(folder / "ome_zlib.ome.tiff", image, 4, subifds=True, compression="zlib")),
         "pages_lzw": (folder / "pages_lzw.tiff", write_tiff(folder / "pages_lzw.tiff", image, 4, subifds=False, compression="lzw")),
+        "pages_jpeg": (folder / "pages_jpeg.tiff", write_tiff(folder / "pages_jpeg.tiff", image, 4, subifds=False, compression="jpeg")),  # tagged YCbCr
     }
 
 
