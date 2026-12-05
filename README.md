@@ -3,7 +3,7 @@
 Whole-slide image viewer and annotator that runs entirely in the browser.
 
 - **Viewer:** https://davidesartor.github.io/pathology/slide-viewer.html
-  Open TIFF/SVS/NDPI/MRXS slides, view them at the magnification of a microscope objective or within a microscope's field of view, rotate/flip, highlight areas, measure and capture images with a scale bar.
+  Open TIFF (including Philips), SVS, NDPI, Leica SCN, Ventana BIF and MRXS slides, view them at the magnification of a microscope objective or within a microscope's field of view, rotate/flip, highlight areas, measure and capture images with a scale bar.
 - **Annotator:** https://davidesartor.github.io/pathology/slide-annotator.html
   Everything above, plus GeoJSON overlays, ROIs, annotations you can edit after drawing them, dots placed by hand to count cells of each class (inside the ROIs, with lymphocyte ratios and densities), and in-browser nucleus detection with HoVer-NeXt and CellViT++ models.
 

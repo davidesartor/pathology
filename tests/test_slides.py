@@ -35,6 +35,36 @@ def test_ycbcr_jpeg_tiles_are_converted_to_rgb(app: Page, tiffs):
             assert np.abs(got - want).mean() < 1.5, f"1/{downsample} tile {x},{y}"  # chroma is upsampled a little differently
 
 
+def assert_tiles_match_openslide(page: Page, reference: openslide.OpenSlide, tolerance: float, most: int = 12):
+    """Up to `most` screen tiles per OpenSlide level, spread over it, against OpenSlide's pixels (transparent read as white).
+
+    JPEG chroma is upsampled differently by geotiff.js and libjpeg, so colours may differ by `tolerance` on average; brightness
+    still has to agree within half a level."""
+    for level, ((width, height), downsample) in enumerate(zip(reference.level_dimensions, reference.level_downsamples)):
+        downsample = round(downsample)
+        tiles = [(x, y) for y in range(-(-height // TILE)) for x in range(-(-width // TILE))]
+        for x, y in tiles[::max(1, -(-len(tiles) // most))]:
+            got = read_tile(page, downsample, x, y)[..., :3].astype(int)
+            want = np.asarray(reference.read_region((x * TILE * downsample, y * TILE * downsample), level, got.shape[1::-1])).astype(int)
+            want = want[..., :3] * want[..., 3:] // 255 + 255 - want[..., 3:]
+            difference = np.abs(got - want).mean()
+            luma = np.abs((got - want) @ [0.299, 0.587, 0.114]).mean()
+            assert difference <= tolerance and luma <= max(tolerance, 0.5), f"1/{downsample} tile {x},{y}: mean difference {difference:.2f}, in brightness {luma:.2f}"
+
+
+@pytest.mark.parametrize("name, tolerance, scanner", [("philips", 3, "Philips TIFF"), ("leica", 3, "Leica SCN"), ("ventana", 0, "Ventana BIF")])
+def test_vendor_tiffs_match_openslide(app: Page, vendor_tiffs, name, tolerance, scanner):
+    """Philips, Leica and Ventana slides read as OpenSlide reads them: levels scaled, regions placed and camera tiles joined as their XML
+    says, with the same label and macro photos. JPEG tiles may differ by how chroma is upsampled; Ventana's lossless ones match."""
+    path = vendor_tiffs[name]
+    reference = openslide.OpenSlide(path)
+    open_files(app, path)
+    assert app.evaluate("[slide.width, slide.height, slide.mpp]") == [*reference.dimensions, pytest.approx(float(reference.properties["openslide.mpp-x"]))]
+    assert app.evaluate("slide.metadata[0][1]").startswith(scanner)
+    assert sorted(app.evaluate("slide.associated.map(([name]) => name)")) == sorted(reference.associated_images)
+    assert_tiles_match_openslide(app, reference, tolerance)
+
+
 @pytest.mark.parametrize("name", ["plain", "large"])
 def test_ndpi_tiles_match_openslide(app: Page, ndpis, name):
     """Each level's screen tiles are its restart intervals decoded as OpenSlide decodes them, past 4 GB too; other focal planes are skipped."""

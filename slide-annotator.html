@@ -238,10 +238,10 @@
   <div id="slidebar" class="hud box">
     <div id="tabs" role="tablist" hidden></div>
     <select id="compare" aria-label="side by side with" title="a second slide on the right, panned and zoomed together; layers are drawn on both"></select>
-    <button id="open-slide" title="TIFF, SVS or NDPI slides on this computer; they are read in place, never uploaded. For MRXS, use Open folder">Open slide</button>
-    <button id="open-slide-folder" title="every TIFF, SVS, NDPI or MRXS slide in a folder, listed at once; each is read when picked. An MRXS slide is the folder beside its .mrxs file">Open folder</button>
+    <button id="open-slide" title="TIFF (including Philips), SVS, NDPI, SCN or BIF slides on this computer; they are read in place, never uploaded. For MRXS, use Open folder">Open slide</button>
+    <button id="open-slide-folder" title="every TIFF, SVS, NDPI, SCN, BIF or MRXS slide in a folder, listed at once; each is read when picked. An MRXS slide is the folder beside its .mrxs file">Open folder</button>
   </div>
-  <p id="no-slides" class="hud box" hidden>Open a slide (.tiff, .svs, .ndpi, or an .mrxs folder) to start, or drop slides, GeoJSON files or folders anywhere.</p>
+  <p id="no-slides" class="hud box" hidden>Open a slide (.tiff, .svs, .ndpi, .scn, .bif, or an .mrxs folder) to start, or drop slides, GeoJSON files or folders anywhere.</p>
   <p id="loading" class="hud box" hidden></p>
   <p id="hint" class="hud box note" hidden>zoom in for nucleus outlines</p>
   <div id="tools" class="hud box" role="toolbar" aria-label="tools" hidden>
@@ -352,7 +352,7 @@
       <p id="drop-hint" class="note">Slides, GeoJSON files and folders can also be dropped anywhere.</p>
     </div>
     <details id="metadata" hidden><summary>Slide info</summary><table></table><div class="associated" id="associated"></div></details>
-    <input id="slide-file" type="file" accept=".tif,.tiff,.btf,.tf8,.svs,.ndpi,.mrxs" multiple hidden>
+    <input id="slide-file" type="file" accept=".tif,.tiff,.btf,.tf8,.svs,.ndpi,.scn,.bif,.mrxs" multiple hidden>
     <input id="slide-folder" type="file" webkitdirectory hidden>
     <input id="files" type="file" accept=".geojson,.json" multiple hidden>
     <input id="folder" type="file" webkitdirectory hidden>
@@ -1137,7 +1137,7 @@ const WATCH_INTERVAL_MS = 5000;
 const $ = id => document.getElementById(id);
 const stem = filename => filename.replace(/\.(geo)?json$/i, "");
 const isGeoJSON = name => /\.(geo)?json$/i.test(name);
-const isTIFF = name => /\.(tiff?|btf|tf8|svs|ndpi)$/i.test(name);  // TIFF-like single files
+const isTIFF = name => /\.(tiff?|btf|tf8|svs|ndpi|scn|bif)$/i.test(name);  // TIFF-like single files
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 const viewerOptions = {
@@ -1381,10 +1381,22 @@ const tileRGBA = (rgb, width, height) => {
 const DECODED_TILES = 48;  // ~0.8 MB each for 512 px RGB
 const decodedTiles = new Map();
 let imageCount = 0;
+// white, in the colour space the tiles decode to (YCbCr JPEGs are converted after); further samples (alpha) opaque
+function blankTile(image) {
+  const samples = image.getSamplesPerPixel(), directory = image.fileDirectory;
+  const ycbcr = directory.getValue("PhotometricInterpretation") === 6 && directory.getValue("Compression") === 7;
+  const tile = new Uint8Array(image.getTileWidth() * image.getTileHeight() * samples).fill(255);
+  if (ycbcr) for (let i = 0; i < tile.length; i += samples) tile[i + 1] = tile[i + 2] = 128;
+  return tile;
+}
 function decodedTile(image, tx, ty, decoder) {
   const key = `${image.key ??= ++imageCount}/${tx}/${ty}`;
   let tile = decodedTiles.get(key);
   decodedTiles.delete(key);
+  // a tile left out of the file (byte count 0), as Philips writes where nothing was scanned, is blank
+  const counts = image.isTiled && image.fileDirectory.getValue("TileByteCounts");
+  if (counts && Number(counts[ty * Math.ceil(image.getWidth() / image.getTileWidth()) + tx]) === 0)
+    tile ??= Promise.resolve(blankTile(image));
   tile ??= image.getTileOrStrip(tx, ty, 0, decoder).then(({data}) => new Uint8Array(data));
   tile.catch(() => decodedTiles.delete(key));
   decodedTiles.set(key, tile);
@@ -1526,11 +1538,240 @@ function pyramidSource(width, height, levels, readBitmap) {
   return {source, drawRegion};
 }
 
+// a stored level's window as a bitmap: a TIFF directory, or a level made of several pieces (Leica regions, stitched Ventana tiles)
+const tiffBitmap = async (image, ...window) => createImageBitmap(await readRGBA(image, ...window));
+const readLevel = (image, ...window) => image.read ? image.read(...window) : tiffBitmap(image, ...window);
+// a whole TIFF directory (a label or macro photo) as a PNG, for the slide info box
+async function imageBlob(image) {
+  const bitmap = await tiffBitmap(image, 0, 0, image.getWidth(), image.getHeight());
+  const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+  canvas.getContext("2d").drawImage(bitmap, 0, 0);
+  bitmap.close();
+  return canvas.convertToBlob({type: "image/png"});
+}
+const xmlDocument = text => {
+  const doc = new DOMParser().parseFromString(text, "application/xml");
+  return doc.querySelector("parsererror") ? null : doc;
+};
+const tiffText = (image, tag) => {
+  const value = image.fileDirectory.hasTag(tag) ? image.fileDirectory.getValue(tag) : null;
+  return (value == null ? "" : typeof value === "string" ? value : new TextDecoder().decode(Uint8Array.from(value))).replace(/\0+$/, "");
+};
+const childText = (node, selector) => node?.querySelector(selector)?.textContent.trim() || null;
+
+// what scanners other than Aperio and OME writers put in their TIFFs: Philips, Leica and Ventana (Roche) each keep the pyramid's layout in XML.
+// Returns null for a TIFF none of them wrote. The layouts follow OpenSlide's readers
+async function vendorTIFF(images) {
+  const full = images[0], description = tiffText(full, "ImageDescription");
+  if (/<DataObject[^>]*ObjectType="DPUfsImport"/.test(description)) return philipsTIFF(images, xmlDocument(description));
+  if (description.includes("leica-microsystems.com/scn")) return leicaTIFF(images, xmlDocument(description));
+  const xmp = tiffText(full, "XMP");
+  if (xmp.includes("iScan")) return ventanaTIFF(images, xmlDocument(xmp.slice(xmp.indexOf("<"))));
+  return null;
+}
+
+// Philips: tiled directories are the levels, each padded to whole tiles; their true scale comes from the XML's pixel spacings.
+// Tiles never scanned are left out of the file (byte count 0)
+async function philipsTIFF(images, xml) {
+  const attribute = (node, name) => [...(node?.children ?? [])].find(child => child.tagName === "Attribute" && child.getAttribute("Name") === name);
+  const scanned = [...(attribute(xml?.documentElement, "PIM_DP_SCANNED_IMAGES")?.querySelectorAll(":scope > Array > DataObject") ?? [])];
+  const wsi = scanned.find(image => attribute(image, "PIM_DP_IMAGE_TYPE")?.textContent.trim() === "WSI");
+  const spacings = [...(attribute(wsi, "PIIM_PIXEL_DATA_REPRESENTATION_SEQUENCE")?.querySelectorAll(":scope > Array > DataObject") ?? [])]
+    .map(representation => attribute(representation, "DICOM_PIXEL_SPACING")?.textContent.match(/[\d.eE+-]+/g)?.map(Number) ?? []);
+  const tiled = images.filter(image => image.isTiled);
+  if (!tiled.length || spacings.length !== tiled.length || spacings.some(spacing => !(spacing[0] > 0))) return null;
+  const levels = tiled.map((image, i) => ({image, downsample: i ? Math.round((spacings[i][0] / spacings[0][0] + spacings[i][1] / spacings[0][1]) / 2) : 1}));
+  const value = name => attribute(wsi, name)?.textContent.replace(/"/g, " ").trim() || attribute(xml.documentElement, name)?.textContent.replace(/"/g, " ").trim() || null;
+  const associated = [];
+  for (const [name, type] of [["label", "LABELIMAGE"], ["macro", "MACROIMAGE"]]) {
+    const data = attribute(scanned.find(image => attribute(image, "PIM_DP_IMAGE_TYPE")?.textContent.trim() === type), "PIM_DP_IMAGE_DATA")?.textContent.trim();
+    const directory = images.find(image => !image.isTiled && tiffText(image, "ImageDescription").startsWith(name === "label" ? "Label" : "Macro"));
+    if (data) associated.push([name, new Blob([Uint8Array.from(atob(data), c => c.charCodeAt(0))], {type: "image/jpeg"})]);
+    else if (directory) associated.push([name, await imageBlob(directory)]);
+  }
+  const datetime = value("DICOM_ACQUISITION_DATETIME")?.match(/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)/);
+  return {
+    format: "Philips TIFF", levels, mpp: (Number(value("DICOM_PIXEL_SPACING")?.split(/\s+/)[1]) || spacings[0][1]) * 1e3, associated,  // DICOM spacing is rows, then columns
+    scanner: [value("DICOM_MANUFACTURER"), value("DICOM_MANUFACTURERS_MODEL_NAME")].filter(Boolean).join(" "),
+    scanned: datetime && `${datetime[1]}-${datetime[2]}-${datetime[3]} ${datetime[4]}:${datetime[5]}:${datetime[6]}`,
+    software: value("DICOM_SOFTWARE_VERSIONS"),
+  };
+}
+
+// Leica SCN: the slide is the whole glass (the collection, in nm), with each scanned region a TIFF pyramid placed on it.
+// Regions of one level are drawn onto it at their offsets; the rest is blank
+async function leicaTIFF(images, xml) {
+  const collection = xml?.querySelector("scn > collection");
+  if (!collection) return null;
+  const [across, down] = [Number(collection.getAttribute("sizeX")), Number(collection.getAttribute("sizeY"))];
+  const scans = [...collection.querySelectorAll(":scope > image")].map(node => {
+    const view = node.querySelector(":scope > view"), number = name => Number(view?.getAttribute(name));
+    const dimensions = [...node.querySelectorAll(":scope > pixels > dimension")]
+      .filter(dimension => (dimension.getAttribute("z") ?? "0") === "0")
+      .map(dimension => ({image: images[Number(dimension.getAttribute("ifd"))], width: Number(dimension.getAttribute("sizeX"))}))
+      .sort((a, b) => b.width - a.width);
+    const [x, y, width, height] = [number("offsetX"), number("offsetY"), number("sizeX"), number("sizeY")];
+    return {
+      node, x, y, width, dimensions, macro: x === 0 && y === 0 && width === across && height === down,
+      brightfield: childText(node, "illuminationSource") === "brightfield",
+    };
+  });
+  const main = scans.filter(scan => !scan.macro && scan.brightfield && scan.dimensions.every(dimension => dimension.image));
+  if (!main.length || main.some(scan => scan.dimensions.length !== main[0].dimensions.length)) return null;
+  const levels = main[0].dimensions.map((_, i) => {
+    const nmPerPixel = Math.min(...main.map(scan => scan.width / scan.dimensions[i].width));
+    const areas = main.map(scan => ({image: scan.dimensions[i].image, x: Math.trunc(scan.x / nmPerPixel), y: Math.trunc(scan.y / nmPerPixel)}));
+    return {nmPerPixel, image: compositeLevel(Math.ceil(across / nmPerPixel), Math.ceil(down / nmPerPixel), areas)};
+  });
+  levels.forEach(level => level.downsample = level.nmPerPixel / levels[0].nmPerPixel);
+  const macro = scans.find(scan => scan.macro && scan.brightfield)?.dimensions[0]?.image;
+  const first = main[0].dimensions[0].image.fileDirectory;
+  const [numerator, denominator] = first.hasTag("XResolution") ? first.getValue("XResolution") : [0, 1];
+  const unit = first.hasTag("ResolutionUnit") ? first.getValue("ResolutionUnit") : 2;
+  const resolution = numerator / denominator;
+  return {
+    format: "Leica SCN", levels, associated: macro ? [["macro", await imageBlob(macro)]] : [],
+    mpp: resolution > 1 && unit > 1 ? (unit === 3 ? 1e4 : 25400) / resolution : levels[0].nmPerPixel / 1e3,
+    objective: Number(childText(main[0].node, "objective")) || null,
+    scanner: ["Leica", main[0].node.querySelector("device")?.getAttribute("model")].filter(Boolean).join(" "),
+    scanned: childText(main[0].node, "creationDate"),
+  };
+}
+// a level made of TIFF directories placed at whole px offsets on a blank (white) slide
+function compositeLevel(width, height, areas) {
+  return {
+    getWidth: () => width, getHeight: () => height,
+    async read(left, top, right, bottom) {
+      const canvas = new OffscreenCanvas(right - left, bottom - top), context = canvas.getContext("2d");
+      context.fillStyle = "white";
+      context.fillRect(0, 0, right - left, bottom - top);
+      await Promise.all(areas.map(async ({image, x, y}) => {
+        const [x0, y0] = [Math.max(left, x), Math.max(top, y)];
+        const [x1, y1] = [Math.min(right, x + image.getWidth()), Math.min(bottom, y + image.getHeight())];
+        if (x1 <= x0 || y1 <= y0) return;
+        const bitmap = await tiffBitmap(image, x0 - x, y0 - y, x1 - x, y1 - y);
+        context.drawImage(bitmap, x0 - left, y0 - top);
+        bitmap.close();
+      }));
+      return canvas.transferToImageBitmap();
+    },
+  };
+}
+
+// Ventana (Roche) BIF: levels are directories described "level=N mag=M". Older iScan scanners store camera tiles that overlap,
+// joined as the level-0 XML says: each tile is placed at a whole number of average advances (tile size less the average overlap),
+// and each level's tiles hold its downsample squared of them. DP 200 files are stitched already
+async function ventanaTIFF(images, xml) {
+  const iscan = xml?.querySelector("iScan");
+  if (!iscan) return null;
+  const stored = images.map(image => ({image, fields: Object.fromEntries(tiffText(image, "ImageDescription").split(" ").map(pair => pair.split("=")))}))
+    .filter(({image, fields}) => image.isTiled && fields.level !== undefined && Number(fields.mag) > 0)
+    .sort((a, b) => Number(a.fields.level) - Number(b.fields.level));
+  if (!stored.length) return null;
+  const magnification = Number(stored[0].fields.mag);
+  let levels = stored.map(({image, fields}) => ({image, downsample: magnification / Number(fields.mag)}));
+  const stitching = ventanaStitching(levels[0].image);
+  if (stitching) levels = levels.map(({image, downsample}) => ({downsample, image: stitchedLevel(image, downsample, stitching)}));
+  const associated = [];
+  for (const image of images) {
+    const description = tiffText(image, "ImageDescription");
+    if (/^Label[ _]Image/.test(description)) associated.push(["macro", await imageBlob(image)]);
+    else if (description.startsWith("Thumbnail")) associated.push(["thumbnail", await imageBlob(image)]);
+  }
+  return {
+    format: "Ventana BIF", levels, associated, mpp: Number(iscan.getAttribute("ScanRes")) || null,
+    objective: Number(iscan.getAttribute("Magnification")) || null, scanner: iscan.getAttribute("ScannerModel"),
+  };
+}
+function ventanaStitching(image) {
+  const xml = xmlDocument(tiffText(image, "XMP").replace(/^[^<]*/, ""));
+  const infos = [...(xml?.querySelectorAll("EncodeInfo > SlideStitchInfo > ImageInfo") ?? [])];
+  const origins = [...(xml?.querySelectorAll("EncodeInfo > AoiOrigin > *") ?? [])];
+  if (!infos.length || infos.length !== origins.length) return null;
+  const [tileWidth, tileHeight] = [image.getTileWidth(), image.getTileHeight()];
+  const number = (node, name) => Number(node.getAttribute(name));
+  const areas = [], totals = {x: 0, xWeight: 0, y: 0, yWeight: 0};
+  let [overlapping, unknown] = [false, false];
+  infos.forEach((info, i) => {
+    if (!number(info, "AOIScanned")) return;
+    const area = {
+      startColumn: number(origins[i], "OriginX") / tileWidth, startRow: number(origins[i], "OriginY") / tileHeight,
+      across: number(info, "NumCols"), down: number(info, "NumRows"), x: Math.trunc(number(info, "Pos-X")), y: Math.trunc(number(info, "Pos-Y")),
+    };
+    areas.push(area);
+    for (const joint of info.querySelectorAll("TileJointInfo")) {
+      const [x, y, confidence] = [-number(joint, "OverlapX"), -number(joint, "OverlapY"), number(joint, "Confidence")];
+      overlapping ||= x !== 0 || y !== 0;
+      unknown ||= !["RIGHT", "UP"].includes(joint.getAttribute("Direction"));
+      if (joint.getAttribute("Direction") === "UP") { totals.y += confidence * y; totals.yWeight += confidence; }
+      else { totals.x += confidence * x; totals.xWeight += confidence; }
+    }
+  });
+  // nothing to join: a single area of abutting tiles reads as stored, as do DP 200 slides, whose joints run LEFT and are stitched already
+  if (unknown || !overlapping && areas.length === 1) return null;
+  const advanceX = tileWidth + (totals.xWeight ? totals.x / totals.xWeight : 0);
+  const advanceY = tileHeight + (totals.yWeight ? totals.y / totals.yWeight : 0);
+  // Pos-Y is from the area's bottom to below every area
+  const heights = areas.map(area => Math.trunc((area.down - 1) * advanceY + tileHeight));
+  const top = Math.max(...areas.map((area, i) => area.y + heights[i]));
+  areas.forEach((area, i) => area.y = top - area.y - heights[i]);
+  return {areas, advanceX, advanceY, tileWidth, tileHeight};
+}
+function stitchedLevel(image, downsample, {areas, advanceX, advanceY, tileWidth, tileHeight}) {
+  const [subWidth, subHeight] = [tileWidth / downsample, tileHeight / downsample];
+  const place = (area, column, row) => [(area.x + (column - area.startColumn) * advanceX) / downsample, (area.y + (row - area.startRow) * advanceY) / downsample];
+  let [width, height] = [0, 0];
+  for (const area of areas) {
+    const [x, y] = place(area, area.startColumn + area.across - 1, area.startRow + area.down - 1);
+    [width, height] = [Math.max(width, Math.ceil(x + subWidth)), Math.max(height, Math.ceil(y + subHeight))];
+  }
+  return {
+    getWidth: () => width, getHeight: () => height,
+    async read(left, top, right, bottom) {
+      const canvas = new OffscreenCanvas(right - left, bottom - top), context = canvas.getContext("2d");
+      context.fillStyle = "white";
+      context.fillRect(0, 0, right - left, bottom - top);
+      context.imageSmoothingQuality = "high";
+      const pieces = [];
+      for (const area of areas) {
+        const columns = [Math.floor((left * downsample - area.x) / advanceX) - 1, Math.ceil((right * downsample - area.x) / advanceX) + 1].map(c => Math.min(area.across, Math.max(0, c)) + area.startColumn);
+        const rows = [Math.floor((top * downsample - area.y) / advanceY) - 1, Math.ceil((bottom * downsample - area.y) / advanceY) + 1].map(r => Math.min(area.down, Math.max(0, r)) + area.startRow);
+        for (let row = rows[0]; row < rows[1]; row++)
+          for (let column = columns[0]; column < columns[1]; column++) {
+            const [x, y] = place(area, column, row);
+            if (x >= right || y >= bottom || x + subWidth <= left || y + subHeight <= top) continue;
+            // the camera tile's part of a stored tile
+            const [sx, sy] = [Math.floor(column / downsample) * tileWidth + column % downsample * subWidth, Math.floor(row / downsample) * tileHeight + row % downsample * subHeight];
+            const [sx1, sy1] = [Math.min(image.getWidth(), Math.ceil(sx + subWidth)), Math.min(image.getHeight(), Math.ceil(sy + subHeight))];
+            if (sx1 <= sx || sy1 <= sy) continue;
+            pieces.push(tiffBitmap(image, Math.floor(sx), Math.floor(sy), sx1, sy1).then(bitmap => ({bitmap, x: x - left, y: y - top})));
+          }
+      }
+      for (const {bitmap, x, y} of await Promise.all(pieces)) {  // in scan order, so later tiles cover the overlaps of earlier ones
+        context.drawImage(bitmap, x, y);
+        bitmap.close();
+      }
+      return canvas.transferToImageBitmap();
+    },
+  };
+}
+// level-0 RGB of a window, as geotiff.js's readRasters gives it, for readers whose levels are not one TIFF directory
+const regionReader = drawRegion => ({
+  async readRasters({window: [left, top, right, bottom]}) {
+    const canvas = new OffscreenCanvas(right - left, bottom - top), context = canvas.getContext("2d", {willReadFrequently: true});
+    await drawRegion(context, left, top, right, bottom, right - left, bottom - top);
+    const rgba = context.getImageData(0, 0, right - left, bottom - top).data;
+    const rgb = new Uint8Array(rgba.length / 4 * 3);
+    for (let i = 0, j = 0; i < rgba.length; i += 4, j += 3) [rgb[j], rgb[j + 1], rgb[j + 2]] = [rgba[i], rgba[i + 1], rgba[i + 2]];
+    return rgb;
+  },
+});
+
 async function openTIFF(file) {
   const tiff = await GeoTIFF.fromBlob(file);
   tiff.parser.eager = true;  // geotiff.js's lazy reads garble BigTIFF offset arrays
   const full = await tiff.getImage(0);
-  const [width, height] = [full.getWidth(), full.getHeight()];
+  let [width, height] = [full.getWidth(), full.getHeight()];
   const images = [full];
   for (const offset of full.fileDirectory.getValue("SubIFDs") ?? [])
     images.push(new GeoTIFF.GeoTIFFImage(await tiff.parser.parseFileDirectoryAt(Number(offset)), tiff.littleEndian, tiff.cache, tiff.source));
@@ -1544,12 +1785,14 @@ async function openTIFF(file) {
       return ["SampleFormat", "BitsPerSample"].includes(tag) && value?.length < samples ? Array(samples).fill(value[0]) : value;
     };
   }
-  const levels = images
+  const vendor = await vendorTIFF(images);
+  if (vendor) [width, height] = [vendor.levels[0].image.getWidth(), vendor.levels[0].image.getHeight()];
+  const levels = vendor?.levels ?? images
     .filter(image => Math.abs(image.getHeight() - height * image.getWidth() / width) < 2)  // not label or macro images, whose shape is only close
     .map(image => ({image, downsample: width / image.getWidth()}))
     .sort((a, b) => a.downsample - b.downsample);
 
-  const {source, drawRegion} = pyramidSource(width, height, levels, async (...window) => createImageBitmap(await readRGBA(...window)));
+  const {source, drawRegion} = pyramidSource(width, height, levels, readLevel);
 
   // microns per px from the TIFF resolution tags (unit 2 = inch, 3 = cm), for the magnification readout,
   // and as OpenSlide reads it (a float32 resolution) for nucleus detection, so blocks are resampled as predict_roi.py does
@@ -1568,6 +1811,20 @@ async function openTIFF(file) {
   const ome = description.includes("<OME") ? new DOMParser().parseFromString(description, "application/xml") : null;
   const omeValue = (element, attribute) => ome?.querySelector(element)?.getAttribute(attribute);
   const tag = name => directory.hasTag(name) ? String(directory.getValue(name)).replace(/\0/g, "").trim() || null : null;
+  // the label, macro and thumbnail photos an Aperio SVS keeps as further directories, named as OpenSlide names them
+  const associated = vendor?.associated ?? [];
+  if (aperio) for (const [i, image] of images.entries()) {
+    const name = i === 1 && !image.isTiled ? "thumbnail" : tiffText(image, "ImageDescription").match(/\n(label|macro) /)?.[1];
+    if (name) associated.push([name, await imageBlob(image)]);
+  }
+  if (vendor) {
+    const stored = images.find(image => image.isTiled) ?? full;
+    const metadata = metadataRows({
+      ...vendor, format: [vendor.format, TIFF_COMPRESSIONS[stored.fileDirectory.getValue("Compression")]].filter(Boolean).join(", "),
+      width, height, levels: levels.length, bytes: file.size,
+    });
+    return {width, height, mpp: vendor.mpp, metadata, associated, drawRegion, source, inferenceMpp: vendor.mpp, image: levels[0].image.read ? regionReader(drawRegion) : levels[0].image};
+  }
   const metadata = metadataRows({
     format: [aperio ? "Aperio SVS" : ome ? "OME-TIFF" : "TIFF", TIFF_COMPRESSIONS[directory.getValue("Compression")]].filter(Boolean).join(", "),
     width, height, mpp: aperioMpp ?? mpp, levels: levels.length, bytes: file.size,
@@ -1577,7 +1834,7 @@ async function openTIFF(file) {
     original: aperio?.Filename ?? omeValue("UUID", "FileName"),
     software: tag("Software") ?? (aperio && description.split(/\r?\n/)[0].trim()),
   });
-  return {width, height, mpp: aperioMpp ?? mpp, metadata, inferenceMpp: aperioMpp ?? inferenceMpp, image: full, drawRegion, source};
+  return {width, height, mpp: aperioMpp ?? mpp, metadata, associated, inferenceMpp: aperioMpp ?? inferenceMpp, image: full, drawRegion, source};
 }
 
 // a Hamamatsu NDPI slide is a classic TIFF whose offsets reach past 4 GB: each directory's next offset is 8 bytes, and after it come the
@@ -1749,18 +2006,8 @@ async function openNDPI(file) {
   });
   const macro = directories.find(tags => lens(tags) === -1 && tags.has(273));
   const associated = macro ? [["macro", file.slice(macro.get(273)[0], macro.get(273)[0] + macro.get(279)[0], "image/jpeg")]] : [];
-  // level-0 pixels for nucleus detection; OpenSlide reads an NDPI's resolution as a double
-  const image = {
-    async readRasters({window: [left, top, right, bottom]}) {
-      const canvas = new OffscreenCanvas(right - left, bottom - top), context = canvas.getContext("2d", {willReadFrequently: true});
-      await drawRegion(context, left, top, right, bottom, right - left, bottom - top);
-      const rgba = context.getImageData(0, 0, right - left, bottom - top).data;
-      const rgb = new Uint8Array(rgba.length / 4 * 3);
-      for (let i = 0, j = 0; i < rgba.length; i += 4, j += 3) [rgb[j], rgb[j + 1], rgb[j + 2]] = [rgba[i], rgba[i + 1], rgba[i + 2]];
-      return rgb;
-    },
-  };
-  return {width, height, mpp, metadata, associated, inferenceMpp: mpp, image, drawRegion, source};
+  // OpenSlide reads an NDPI's resolution as a double
+  return {width, height, mpp, metadata, associated, inferenceMpp: mpp, image: regionReader(drawRegion), drawRegion, source};
 }
 
 // a MIRAX (3DHistech .mrxs) slide is a folder: Slidedat.ini, Index.dat and Data*.dat files holding one JPEG, PNG or BMP per camera image
@@ -1987,7 +2234,7 @@ function addSlideFiles(files, from, mrxsEntries = []) {
   if (!added.length) {
     const mrxs = files.find(file => /\.mrxs$/i.test(file.name));
     $("loading").hidden = !from && !mrxs;
-    $("loading").textContent = mrxs ? `an MRXS slide is a folder: use Open folder on the folder holding ${mrxs.name} and its ${slideName(mrxs)} folder` : `no TIFF, SVS, NDPI or MRXS slides in ${from}`;
+    $("loading").textContent = mrxs ? `an MRXS slide is a folder: use Open folder on the folder holding ${mrxs.name} and its ${slideName(mrxs)} folder` : `no TIFF, SVS, NDPI, SCN, BIF or MRXS slides in ${from}`;
     return;
   }
   for (const entry of added) {
@@ -2016,7 +2263,7 @@ $("open-slide-folder").addEventListener("click", async () => {
     const folder = await showDirectoryPicker();
     const [files, mrxs] = [[], []];
     for await (const entry of folder.values()) {
-      if (entry.kind === "file" && /\.(tiff?|btf|tf8|svs|ndpi|mrxs)$/i.test(entry.name) || entry.name.toLowerCase() === "slidedat.ini") files.push(await entry.getFile());
+      if (entry.kind === "file" && /\.(tiff?|btf|tf8|svs|ndpi|scn|bif|mrxs)$/i.test(entry.name) || entry.name.toLowerCase() === "slidedat.ini") files.push(await entry.getFile());
       else if (entry.kind === "directory" && await entry.getFileHandle("Slidedat.ini").then(() => true, () => false)) mrxs.push(mrxsEntry(entry.name, await handleFiles(entry)));
     }
     if (hasSlidedat(files)) mrxs.push(mrxsEntry(folder.name, await handleFiles(folder)));  // the MRXS folder itself was picked

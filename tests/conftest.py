@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 from playwright.sync_api import Page
 
-from slides import pattern, write_mrxs, write_ndpi, write_tiff
+from slides import pattern, write_leica, write_mrxs, write_ndpi, write_philips, write_tiff, write_ventana
 
 ROOT = Path(__file__).parent.parent
 PAGES = ["slide-viewer.html", "slide-annotator.html"]
@@ -183,3 +183,14 @@ def ndpis(tmp_path_factory) -> dict[str, tuple[Path, list[np.ndarray]]]:
         "edges": (folder / "edges.ndpi", write_ndpi(folder / "edges.ndpi", pattern(2004, 2996, 6), 3, subsampling=2, list_starts=False)),
         "large": (folder / "large.ndpi", write_ndpi(folder / "large.ndpi", pattern(1024, 1536, 7), 3, base=2 ** 32 + 4096)),
     }
+
+
+@pytest.fixture(scope="session")
+def vendor_tiffs(tmp_path_factory) -> dict[str, Path]:
+    """TIFFs whose layout is in the scanner's XML: Philips (padded levels, two tiles never scanned, label in the XML, macro page),
+    Leica (two regions placed on the glass, macro photo) and an older Ventana iScan (overlapping camera tiles, label page)."""
+    folder = tmp_path_factory.mktemp("vendors")
+    write_philips(folder / "philips.tiff", pattern(1000, 1500, 2), 3, missing={0, 5}, label=pattern(80, 120, 3), macro=pattern(100, 300, 4))
+    write_leica(folder / "leica.scn", pattern(500, 300, 5), [(pattern(768, 1024, 6), (300, 200)), (pattern(640, 512, 7), (2600, 1500))], 3)
+    write_ventana(folder / "ventana.bif", pattern(1000, 1400, 8), 3, label=pattern(100, 200, 9))
+    return {name: folder / file for name, file in [("philips", "philips.tiff"), ("leica", "leica.scn"), ("ventana", "ventana.bif")]}

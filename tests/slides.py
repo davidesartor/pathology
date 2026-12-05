@@ -1,4 +1,5 @@
 """Synthetic TIFF and MIRAX slides with known pixels, small enough to write per test session."""
+import base64
 import io
 import struct
 from pathlib import Path
@@ -215,3 +216,128 @@ def write_ndpi(path: Path, image: UInt8[np.ndarray, "H W 3"], levels: int, resta
             previous = here + 2 + 12 * len(entries)
             file.seek(0, 2)
     return pyramid
+
+
+def pad(image: np.ndarray, multiple: int) -> np.ndarray:
+    """White below and right, to whole tiles."""
+    height, width = -(-image.shape[0] // multiple) * multiple, -(-image.shape[1] // multiple) * multiple
+    out = np.full((height, width, 3), 255, np.uint8)
+    out[:image.shape[0], :image.shape[1]] = image
+    return out
+
+
+def write_philips(path: Path, image: UInt8[np.ndarray, "H W 3"], levels: int, missing: set[int] = frozenset(), mpp: float = 0.25,
+                  label: np.ndarray | None = None, macro: np.ndarray | None = None) -> list[np.ndarray]:
+    """Philips TIFF: tiled JPEG levels padded to whole tiles, whose scale is given by pixel spacings in the first page's XML.
+
+    Level-0 tiles in `missing` (row-major indices) are left out (byte count 0). The label is base64 JPEG in the XML; the macro a
+    page described "Macro". Returns the stored levels, unpadded.
+    """
+    pyramid = [image]
+    for _ in range(levels - 1):
+        pyramid.append(halve(pyramid[-1]))
+    def attribute(name: str, value: str) -> str:
+        return f'<Attribute Name="{name}" PMSVR="IString">{value}</Attribute>'
+    representations = "".join(f'<DataObject ObjectType="PixelDataRepresentation">{attribute("DICOM_PIXEL_SPACING", f"&quot;{mpp * 2 ** i / 1e3:g}&quot; &quot;{mpp * 2 ** i / 1e3:g}&quot;")}'
+                               f'{attribute("PIIM_PIXEL_DATA_REPRESENTATION_NUMBER", str(i))}</DataObject>' for i in range(levels))
+    scanned = (f'<DataObject ObjectType="DPScannedImage">{attribute("PIM_DP_IMAGE_TYPE", "WSI")}'
+               f'{attribute("DICOM_PIXEL_SPACING", f"&quot;{mpp / 1e3:g}&quot; &quot;{mpp / 1e3:g}&quot;")}'
+               f'<Attribute Name="PIIM_PIXEL_DATA_REPRESENTATION_SEQUENCE" PMSVR="IDataObjectArray"><Array>{representations}</Array></Attribute></DataObject>')
+    if label is not None:
+        scanned += (f'<DataObject ObjectType="DPScannedImage">{attribute("PIM_DP_IMAGE_TYPE", "LABELIMAGE")}'
+                    f'{attribute("PIM_DP_IMAGE_DATA", base64.b64encode(jpeg(label)).decode())}</DataObject>')
+    xml = (f'<?xml version="1.0" encoding="UTF-8" ?><DataObject ObjectType="DPUfsImport">{attribute("DICOM_MANUFACTURER", "PHILIPS")}'
+           f'{attribute("DICOM_ACQUISITION_DATETIME", "20260102030405.000000")}'
+           f'<Attribute Name="PIM_DP_SCANNED_IMAGES" PMSVR="IDataObjectArray"><Array>{scanned}</Array></Attribute></DataObject>')
+    options = dict(tile=(256, 256), photometric="rgb", compression="jpeg", compressionargs={"level": 95}, metadata=None)
+    with tifffile.TiffWriter(path, bigtiff=True) as tiff:
+        for i, level in enumerate(pyramid):
+            tiff.write(pad(level, 256), subfiletype=1 if i else 0, software="Philips DP v1.0", description=xml if i == 0 else f"level={i}", **options)
+        if macro is not None:
+            tiff.write(macro, photometric="rgb", compression="jpeg", description="Macro", metadata=None, software="Philips DP v1.0")
+    if missing:
+        with tifffile.TiffFile(path) as tiff:
+            page = tiff.pages[0]
+            counts, offsets = page.tags["TileByteCounts"], page.tags["TileOffsets"]
+        with open(path, "r+b") as file:
+            for tag in (counts, offsets):
+                size = {4: 4, 16: 8}[int(tag.dtype)]  # LONG or LONG8
+                for i in missing:
+                    file.seek(tag.valueoffset + size * i)
+                    file.write(bytes(size))
+    return pyramid
+
+
+def write_leica(path: Path, macro: np.ndarray, regions: list[tuple[np.ndarray, tuple[int, int]]], levels: int, nm_per_pixel: int = 500,
+                glass: tuple[int, int] = (5000, 3000)) -> None:
+    """Leica SCN: a glass of `glass` (height, width) level-0 px, its macro photo, and scanned regions placed at (y, x) px.
+
+    Each image is a tiled JPEG pyramid of its own; the first page's XML says where each region sits on the glass, in nm.
+    """
+    pages, images_xml = [], []
+    def add_image(image: np.ndarray, count: int, view: tuple[int, int, int, int], objective: str):
+        dims = []
+        for r in range(count):
+            dims.append(f'<dimension sizeX="{image.shape[1]}" sizeY="{image.shape[0]}" r="{r}" ifd="{len(pages)}" />')
+            pages.append(image)
+            image = halve(image)
+        size_x, size_y, offset_x, offset_y = view
+        images_xml.append(f'<image><creationDate>2026-01-02T03:04:05Z</creationDate><device model="Leica SCN400;Leica SCN" version="1" />'
+                          f'<pixels sizeX="{pages[-count].shape[1]}" sizeY="{pages[-count].shape[0]}">{"".join(dims)}</pixels>'
+                          f'<view sizeX="{size_x}" sizeY="{size_y}" offsetX="{offset_x}" offsetY="{offset_y}" spacingZ="0" />'
+                          f'<scanSettings><objectiveSettings><objective>{objective}</objective></objectiveSettings>'
+                          f'<illuminationSettings><numericalAperture>0.4</numericalAperture><illuminationSource>brightfield</illuminationSource>'
+                          f'</illuminationSettings></scanSettings></image>')
+    across, down = glass[1] * nm_per_pixel, glass[0] * nm_per_pixel
+    add_image(macro, 2, (across, down, 0, 0), "0.6")
+    for image, (y, x) in regions:
+        add_image(image, levels, (image.shape[1] * nm_per_pixel, image.shape[0] * nm_per_pixel, x * nm_per_pixel, y * nm_per_pixel), "20")
+    xml = (f'<?xml version="1.0"?><scn xmlns="http://www.leica-microsystems.com/scn/2010/10/01">'
+           f'<collection name="synthetic" sizeX="{across}" sizeY="{down}"><barcode>U1lOVEhFVElD</barcode>{"".join(images_xml)}</collection></scn>')
+    with tifffile.TiffWriter(path, bigtiff=True) as tiff:
+        for i, page in enumerate(pages):
+            tiff.write(page, tile=(256, 256), photometric="rgb", compression="jpeg", compressionargs={"level": 95}, metadata=None,
+                       description=xml if i == 0 else None, resolution=(1e7 / nm_per_pixel, 1e7 / nm_per_pixel), resolutionunit="CENTIMETER")
+
+
+def write_ventana(path: Path, image: UInt8[np.ndarray, "H W 3"], levels: int, tile: int = 256, overlap: int = 16,
+                  label: np.ndarray | None = None) -> tuple[int, int]:
+    """Ventana BIF as older iScan scanners write it: camera tiles `overlap` px into their right and upper neighbours, stored as
+    abutting TIFF tiles (lossless, so overlaps agree), joined by the level-0 page's XML. Level n tiles hold 2^n x 2^n camera tiles,
+    each shrunk. Returns the level-0 size in tiles (down, across).
+    """
+    advance = tile - overlap
+    across, down = (image.shape[1] - tile) // advance + 1, (image.shape[0] - tile) // advance + 1
+    cameras = [[image[r * advance:r * advance + tile, c * advance:c * advance + tile] for c in range(across)] for r in range(down)]
+    number = {}  # (col, row) -> tile number: from the bottom row up, left to right, then right to left
+    for n in range(across * down):
+        col, row = n % across, n // across
+        if row % 2:
+            col = across - col - 1
+        number[(col, down - row - 1)] = n + 1
+    joints = [f'<TileJointInfo FlagJoined="1" Confidence="100" Direction="RIGHT" Tile1="{number[(c, r)]}" Tile2="{number[(c + 1, r)]}" OverlapX="{overlap}" OverlapY="0"/>'
+              for r in range(down) for c in range(across - 1)]
+    joints += [f'<TileJointInfo FlagJoined="1" Confidence="100" Direction="UP" Tile1="{number[(c, r)]}" Tile2="{number[(c, r - 1)]}" OverlapX="0" OverlapY="{overlap}"/>'
+               for r in range(1, down) for c in range(across)]
+    encode = (f'<?xml version="1.0" encoding="utf-8" ?><EncodeInfo Ver="2"><SlideStitchInfo><ImageInfo AOIScanned="1" AOIIndex="0" '
+              f'NumRows="{down}" NumCols="{across}" Width="{tile}" Height="{tile}" Pos-X="0" Pos-Y="0">{"".join(joints)}</ImageInfo>'
+              f'</SlideStitchInfo><AoiOrigin><AOI0 OriginX="0" OriginY="0"/></AoiOrigin></EncodeInfo>')
+    iscan = ('<?xml version="1.0" encoding="utf-8" ?><Metadata><iScan Mode="brightfield" Magnification="40" ScanRes="0.25" '
+             'ScannerModel="VENTANA iScan HT" UnitNumber="1"/></Metadata>')
+    with tifffile.TiffWriter(path, bigtiff=True) as tiff:
+        if label is not None:
+            tiff.write(label, photometric="rgb", description="Label Image", metadata=None, extratags=[(700, 1, None, iscan.encode(), True)])
+        for level in range(levels):
+            span = 2 ** level
+            stored = np.zeros((-(-down // span) * tile, -(-across // span) * tile, 3), np.uint8)
+            for r in range(down):
+                for c in range(across):
+                    small = cameras[r][c]
+                    for _ in range(level):
+                        small = halve(small)
+                    y, x = r // span * tile + r % span * small.shape[0], c // span * tile + c % span * small.shape[1]
+                    stored[y:y + small.shape[0], x:x + small.shape[1]] = small
+            extratags = [(700, 1, None, (encode if level == 0 else iscan).encode(), True)] if level == 0 or label is None else []
+            tiff.write(stored, tile=(tile, tile), photometric="rgb", compression="zlib", metadata=None,
+                       description=f"level={level} mag={40 / span:g} quality=95", extratags=extratags)
+    return down, across
