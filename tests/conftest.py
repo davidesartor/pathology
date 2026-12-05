@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 from playwright.sync_api import Page
 
-from slides import pattern, write_leica, write_mrxs, write_ndpi, write_philips, write_tiff, write_ventana
+from slides import pattern, write_dicom, write_leica, write_mrxs, write_ndpi, write_philips, write_tiff, write_ventana
 
 ROOT = Path(__file__).parent.parent
 PAGES = ["slide-viewer.html", "slide-annotator.html"]
@@ -194,3 +194,14 @@ def vendor_tiffs(tmp_path_factory) -> dict[str, Path]:
     write_leica(folder / "leica.scn", pattern(500, 300, 5), [(pattern(768, 1024, 6), (300, 200)), (pattern(640, 512, 7), (2600, 1500))], 3)
     write_ventana(folder / "ventana.bif", pattern(1000, 1400, 8), 3, label=pattern(100, 200, 9))
     return {name: folder / file for name, file in [("philips", "philips.tiff"), ("leica", "leica.scn"), ("ventana", "ventana.bif")]}
+
+
+@pytest.fixture(scope="session")
+def dicoms(tmp_path_factory) -> dict[str, Path]:
+    """DICOM slide folders: YCbCr JPEG with level 0 split over a concatenation; RGB JPEG placed sparsely (a tile left out) with no
+    offset table; lossless JPEG 2000 with an extended offset table; uncompressed. Each has a label and an overview photo."""
+    folder = tmp_path_factory.mktemp("dicom")
+    variants = {"jpeg": dict(split=5), "jpeg-rgb": dict(sparse=True, offsets="none"), "j2k": dict(offsets="extended"), "raw": {}}
+    for name, options in variants.items():
+        write_dicom(folder / name, pattern(1000, 1300, 10), 3, syntax=name, label=pattern(60, 100, 11), overview=pattern(80, 200, 12), **options)
+    return {name: folder / name for name in variants}

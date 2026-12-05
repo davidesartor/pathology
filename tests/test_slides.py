@@ -65,6 +65,27 @@ def test_vendor_tiffs_match_openslide(app: Page, vendor_tiffs, name, tolerance, 
     assert_tiles_match_openslide(app, reference, tolerance)
 
 
+@pytest.mark.parametrize("name, tolerance", [("jpeg", 1), ("jpeg-rgb", 0), ("j2k", 0), ("raw", 0)])
+def test_dicom_matches_openslide(app: Page, dicoms, name, tolerance):
+    """A DICOM slide folder reads as OpenSlide reads it: levels from their files, frames in order or by position, concatenations
+    joined, the label and overview photos, and what the files say about the scan."""
+    folder = dicoms[name]
+    reference = openslide.OpenSlide(folder / "level0-0.dcm")
+    open_folder(app, folder)
+    assert app.evaluate("[slide.width, slide.height, slide.mpp]") == [*reference.dimensions, pytest.approx(0.25)]
+    assert sorted(app.evaluate("slide.associated.map(([name]) => name)")) == sorted(reference.associated_images)
+    rows = dict(app.evaluate("slide.metadata"))
+    assert rows["Format"].startswith("DICOM WSI") and rows["Levels"] == "3" and rows["Objective"] == "20×"
+    assert rows["Scanner"] == "Synthetic Scanner 1" and rows["Scanned"] == "2024-01-02 03:04:05" and rows["Software"] == "writer 2.0"
+    assert_tiles_match_openslide(app, reference, tolerance)
+
+
+def test_dicom_files_picked_on_their_own(app: Page, dicoms):
+    """A DICOM slide's .dcm files picked together, not as a folder, open as one slide."""
+    open_files(app, *sorted(dicoms["raw"].glob("*.dcm")))
+    assert app.evaluate("[slides.length, slide.width, slide.height]") == [1, 1300, 1000]
+
+
 @pytest.mark.parametrize("name", ["plain", "large"])
 def test_ndpi_tiles_match_openslide(app: Page, ndpis, name):
     """Each level's screen tiles are its restart intervals decoded as OpenSlide decodes them, past 4 GB too; other focal planes are skipped."""

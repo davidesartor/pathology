@@ -341,3 +341,122 @@ def write_ventana(path: Path, image: UInt8[np.ndarray, "H W 3"], levels: int, ti
             tiff.write(stored, tile=(tile, tile), photometric="rgb", compression="zlib", metadata=None,
                        description=f"level={level} mag={40 / span:g} quality=95", extratags=extratags)
     return down, across
+
+
+def write_dicom(folder: Path, image: UInt8[np.ndarray, "H W 3"], levels: int, tile: int = 256, syntax: str = "jpeg", sparse: bool = False,
+                offsets: str = "basic", split: int = 0, label: np.ndarray | None = None, overview: np.ndarray | None = None) -> list[np.ndarray]:
+    """A DICOM whole-slide image: one file per level, of tile-sized frames padded white. `syntax` is jpeg (YCbCr 4:2:2), jpeg-rgb (RGB
+    samples, no colour transform), j2k or raw; `sparse` places each frame by its position and leaves out the first frame of every
+    level; `offsets` is the compressed frames' table: basic, extended or none; `split` > 0 puts level 0 in a concatenation of files of
+    that many frames. Returns the levels."""
+    import pydicom
+    from pydicom.dataset import Dataset, FileMetaDataset
+    from pydicom.encaps import encapsulate, encapsulate_extended
+    from pydicom.uid import generate_uid, ExplicitVRLittleEndian, JPEGBaseline8Bit, JPEG2000Lossless
+
+    folder.mkdir(parents=True, exist_ok=True)
+    series, study, frame_of_reference = generate_uid(), generate_uid(), generate_uid()
+    wsi = "1.2.840.10008.5.1.4.1.1.77.1.6"
+
+    def encode(frame: np.ndarray, kind: str) -> bytes:
+        buffer = io.BytesIO()
+        if kind == "j2k":
+            Image.fromarray(frame).save(buffer, "JPEG2000", irreversible=False, mct=1, no_jp2=True)
+            return buffer.getvalue()
+        if kind == "jpeg-rgb":
+            Image.fromarray(frame).save(buffer, "JPEG", quality=95, subsampling=0, keep_rgb=True)
+            return buffer.getvalue()
+        Image.fromarray(frame).save(buffer, "JPEG", quality=95, subsampling=1)
+        return buffer.getvalue()
+
+    def dataset(flavor: str, picture: np.ndarray, frame_size: int, kind: str, number: int) -> list[Dataset]:
+        height, width = picture.shape[:2]
+        padded = pad(picture, frame_size)
+        across, down = padded.shape[1] // frame_size, padded.shape[0] // frame_size
+        frames = [padded[y * frame_size:(y + 1) * frame_size, x * frame_size:(x + 1) * frame_size] for y in range(down) for x in range(across)]
+        positions = [(x * frame_size + 1, y * frame_size + 1) for y in range(down) for x in range(across)]
+        if sparse and flavor == "VOLUME" and len(frames) > 1:
+            frames, positions = frames[1:][::-1], positions[1:][::-1]
+        parts = [range(i, min(len(frames), i + split)) for i in range(0, len(frames), split)] if split and number == 0 else [range(len(frames))]
+        concatenation = generate_uid()
+        out = []
+        for part_number, part in enumerate(parts, 1):
+            meta = FileMetaDataset()
+            meta.MediaStorageSOPClassUID = wsi
+            meta.MediaStorageSOPInstanceUID = generate_uid()
+            meta.TransferSyntaxUID = {"raw": ExplicitVRLittleEndian, "j2k": JPEG2000Lossless}.get(kind, JPEGBaseline8Bit)
+            ds = Dataset()
+            ds.file_meta = meta
+            ds.SOPClassUID, ds.SOPInstanceUID = wsi, meta.MediaStorageSOPInstanceUID
+            ds.StudyInstanceUID, ds.SeriesInstanceUID, ds.FrameOfReferenceUID = study, series, frame_of_reference
+            ds.Modality, ds.InstanceNumber = "SM", number * 100 + part_number
+            ds.ImageType = ["ORIGINAL" if number == 0 else "DERIVED", "PRIMARY", flavor, "NONE" if number == 0 else "RESAMPLED"]
+            ds.Manufacturer, ds.ManufacturerModelName, ds.SoftwareVersions = "Synthetic", "Scanner 1", "writer 2.0"
+            ds.AcquisitionDateTime = "20240102030405"
+            ds.ContainerIdentifier = "slide-7"
+            ds.BarcodeValue = "BC-1"
+            ds.Rows = ds.Columns = frame_size
+            ds.TotalPixelMatrixColumns, ds.TotalPixelMatrixRows = width, height
+            ds.NumberOfFrames = len(part)
+            ds.SamplesPerPixel, ds.BitsAllocated, ds.BitsStored, ds.HighBit, ds.PixelRepresentation = 3, 8, 8, 7, 0
+            ds.PlanarConfiguration = 0
+            ds.PhotometricInterpretation = {"raw": "RGB", "jpeg-rgb": "RGB", "j2k": "YBR_RCT"}.get(kind, "YBR_FULL_422")
+            ds.DimensionOrganizationType = "TILED_SPARSE" if sparse and flavor == "VOLUME" else "TILED_FULL"
+            ds.TotalPixelMatrixFocalPlanes = 1
+            ds.NumberOfOpticalPaths = 1
+            optical = Dataset()
+            optical.OpticalPathIdentifier = "1"
+            optical.ObjectiveLensPower = 20
+            ds.OpticalPathSequence = [optical]
+            measures = Dataset()
+            spacing = 0.00025 * picture_scale[flavor]
+            measures.PixelSpacing = [spacing, spacing]
+            measures.SliceThickness = 0.001
+            shared = Dataset()
+            shared.PixelMeasuresSequence = [measures]
+            ds.SharedFunctionalGroupsSequence = [shared]
+            if len(parts) > 1:
+                ds.ConcatenationUID = concatenation
+                ds.InConcatenationNumber = part_number
+                ds.InConcatenationTotalNumber = len(parts)
+                ds.ConcatenationFrameOffsetNumber = part.start
+                ds.SOPInstanceUIDOfConcatenationSource = generate_uid()
+            if ds.DimensionOrganizationType == "TILED_SPARSE":
+                per_frame = []
+                for i in part:
+                    position = Dataset()
+                    position.ColumnPositionInTotalImagePixelMatrix, position.RowPositionInTotalImagePixelMatrix = positions[i]
+                    position.XOffsetInSlideCoordinateSystem = position.YOffsetInSlideCoordinateSystem = 0
+                    position.ZOffsetInSlideCoordinateSystem = 0
+                    item = Dataset()
+                    item.PlanePositionSlideSequence = [position]
+                    per_frame.append(item)
+                ds.PerFrameFunctionalGroupsSequence = per_frame
+            if kind == "raw":
+                ds.PixelData = np.stack([frames[i] for i in part]).tobytes()
+            else:
+                encoded = [encode(frames[i], kind) for i in part]
+                if offsets == "extended":
+                    ds.PixelData, ds.ExtendedOffsetTable, ds.ExtendedOffsetTableLengths = encapsulate_extended(encoded)
+                else:
+                    ds.PixelData = encapsulate(encoded, has_bot=offsets == "basic")
+                ds["PixelData"].VR = "OB"
+                ds["PixelData"].is_undefined_length = True
+            out.append(ds)
+        return out
+
+    pyramid = [image]
+    for _ in range(levels - 1):
+        pyramid.append(halve(pyramid[-1]))
+    picture_scale = {"VOLUME": 1, "LABEL": 1, "OVERVIEW": 1}
+    files = []
+    for number, level in enumerate(pyramid):
+        picture_scale["VOLUME"] = 2 ** number
+        files += [(f"level{number}-{i}.dcm", ds) for i, ds in enumerate(dataset("VOLUME", level, tile, syntax, number))]
+    picture_scale["VOLUME"] = 1
+    for flavor, picture in [("LABEL", label), ("OVERVIEW", overview)]:
+        if picture is not None:
+            files += [(f"{flavor.lower()}.dcm", ds) for ds in dataset(flavor, picture, max(picture.shape[:2]), "raw" if flavor == "LABEL" else "jpeg", 9)]
+    for name, ds in files:
+        ds.save_as(folder / name, enforce_file_format=True)
+    return pyramid

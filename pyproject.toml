@@ -13,6 +13,7 @@ dev = [
     "openslide-bin>=4.0.1.2",
     "openslide-python>=1.4.6",
     "pillow>=12.3.0",
+    "pydicom>=3.0.2",
     "pytest>=9.1.1",
     "pytest-playwright>=0.10.0",
     "tifffile>=2026.9.20",
