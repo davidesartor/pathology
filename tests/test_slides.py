@@ -8,7 +8,7 @@ from playwright.sync_api import Page
 
 from conftest import ROOT, PAGES, SIZE, TILE, open_files, open_folder, pointer_at, read_level, read_tile, set_view, settle, wait_for
 
-ALLOWED = re.compile(r"https://cdn\.jsdelivr\.net/npm/(openseadragon@5\.0\.1|geotiff@3\.0\.5|@cornerstonejs/codec-openjpeg@1\.3\.6|onnxruntime-web@1\.30\.0)/")
+ALLOWED = re.compile(r"https://cdn\.jsdelivr\.net/npm/(openseadragon@5\.0\.1|geotiff@3\.0\.5|@cornerstonejs/codec-openjpeg@1\.3\.6|onnxruntime-web@1\.30\.0|jpegxr@0\.3\.0|@jsquash/jxl@1\.3\.0)/")
 
 
 @pytest.mark.parametrize("name", ["ome_zlib", "pages_lzw"])
@@ -296,7 +296,7 @@ def test_csp_allows_no_other_hosts(name):
     assert directives["default-src"] == "'none'"
     assert directives["form-action"] == "'none'"
     for source in directives["connect-src"].split():
-        assert source == "blob:" or ALLOWED.match(source) or source == "https://zenodo.org/api/records/", source
+        assert source in ("blob:", "data:") or ALLOWED.match(source) or source == "https://zenodo.org/api/records/", source
 
 
 @pytest.mark.parametrize("rotation, flip", [(0, False), (90, False), (-30, False), (0, True), (135, True)])
