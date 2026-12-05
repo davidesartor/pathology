@@ -10,7 +10,7 @@ const TRACE_STEP = 4;  // screen px between traced points
 
 // the brush: outline, paint or erase, and its width in screen px; kept for the next visit
 export const brush = {mode: matchMedia("(pointer: coarse)").matches ? "paint" : "outline", size: 40, ...remembered("highlight-brush")};
-export function changeBrush(change) {
+function changeBrush(change) {
   Object.assign(brush, change);
   remember("highlight-brush", brush);
   settingsChanged();

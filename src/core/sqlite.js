@@ -1,6 +1,6 @@
 // a read-only SQLite reader over a file, page by page: tables are walked or searched by rowid, and an index on a text column
 // finds a row by its key without reading the table. Enough for Sakura's SVSlide files; WITHOUT ROWID tables are not read
-export const SQLITE_PAGE_CACHE = 512;
+const SQLITE_PAGE_CACHE = 512;
 export async function openSQLite(file) {
   const head = new Uint8Array(await file.slice(0, 100).arrayBuffer());
   if (new TextDecoder().decode(head.subarray(0, 15)) !== "SQLite format 3") return null;
@@ -145,7 +145,7 @@ export async function openSQLite(file) {
   return {tables, indexes, objects, rows, row, lookup, keys};
 }
 // a CREATE TABLE statement's column names, and which is the rowid's alias
-export function sqlColumns(sql) {
+function sqlColumns(sql) {
   const body = sql.slice(sql.indexOf("(") + 1, sql.lastIndexOf(")"));
   const parts = [];
   let depth = 0, current = "";

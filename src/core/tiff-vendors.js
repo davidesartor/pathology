@@ -13,7 +13,7 @@ export async function vendorTIFF(images) {
 
 // Philips: tiled directories are the levels, each padded to whole tiles; their true scale comes from the XML's pixel spacings.
 // Tiles never scanned are left out of the file (byte count 0)
-export async function philipsTIFF(images, xml) {
+async function philipsTIFF(images, xml) {
   const attribute = (node, name) => [...(node?.children ?? [])].find(child => child.tagName === "Attribute" && child.getAttribute("Name") === name);
   const scanned = [...(attribute(xml?.documentElement, "PIM_DP_SCANNED_IMAGES")?.querySelectorAll(":scope > Array > DataObject") ?? [])];
   const wsi = scanned.find(image => attribute(image, "PIM_DP_IMAGE_TYPE")?.textContent.trim() === "WSI");
@@ -41,7 +41,7 @@ export async function philipsTIFF(images, xml) {
 
 // Leica SCN: the slide is the whole glass (the collection, in nm), with each scanned region a TIFF pyramid placed on it.
 // Regions of one level are drawn onto it at their offsets; the rest is blank
-export async function leicaTIFF(images, xml) {
+async function leicaTIFF(images, xml) {
   const collection = xml?.querySelector("scn > collection");
   if (!collection) return null;
   const [across, down] = [Number(collection.getAttribute("sizeX")), Number(collection.getAttribute("sizeY"))];
@@ -79,7 +79,7 @@ export async function leicaTIFF(images, xml) {
   };
 }
 
-export async function ventanaTIFF(images, xml) {
+async function ventanaTIFF(images, xml) {
   const iscan = xml?.querySelector("iScan");
   if (!iscan) return null;
   const stored = images.map(image => ({image, fields: Object.fromEntries(tiffText(image, "ImageDescription").split(" ").map(pair => pair.split("=")))}))
@@ -101,7 +101,7 @@ export async function ventanaTIFF(images, xml) {
     objective: Number(iscan.getAttribute("Magnification")) || null, scanner: iscan.getAttribute("ScannerModel"),
   };
 }
-export function ventanaStitching(image) {
+function ventanaStitching(image) {
   const xml = xmlDocument(tiffText(image, "XMP").replace(/^[^<]*/, ""));
   const infos = [...(xml?.querySelectorAll("EncodeInfo > SlideStitchInfo > ImageInfo") ?? [])];
   const origins = [...(xml?.querySelectorAll("EncodeInfo > AoiOrigin > *") ?? [])];
@@ -135,7 +135,7 @@ export function ventanaStitching(image) {
   areas.forEach((area, i) => area.y = top - area.y - heights[i]);
   return {areas, advanceX, advanceY, tileWidth, tileHeight};
 }
-export function stitchedLevel(image, downsample, {areas, advanceX, advanceY, tileWidth, tileHeight}) {
+function stitchedLevel(image, downsample, {areas, advanceX, advanceY, tileWidth, tileHeight}) {
   const [subWidth, subHeight] = [tileWidth / downsample, tileHeight / downsample];
   const place = (area, column, row) => [(area.x + (column - area.startColumn) * advanceX) / downsample, (area.y + (row - area.startRow) * advanceY) / downsample];
   let [width, height] = [0, 0];

@@ -4,12 +4,12 @@ import {CELL, OVERVIEW, MIN_DETECTION_SCALE, MAX_CIRCLES, HALO_GAP, SELECTED_COL
 import {shownRegions, regionList} from "./regions.js";
 
 // drawing layers over a slide, on a pane or in a capture
-export function* visibleCells(topLeft, bottomRight) {
+function* visibleCells(topLeft, bottomRight) {
   for (let cy = Math.floor(topLeft.y / CELL) - 1; cy <= Math.floor(bottomRight.y / CELL); cy++)
     for (let cx = Math.floor(topLeft.x / CELL) - 1; cx <= Math.floor(bottomRight.x / CELL); cx++) yield `${cx},${cy}`;
 }
 
-export function* visiblePaths(cls, topLeft, bottomRight, circles = false) {
+function* visiblePaths(cls, topLeft, bottomRight, circles = false) {
   if (!cls.detection) return yield* cls.paths.values();
   for (const key of visibleCells(topLeft, bottomRight)) {
     const path = circles ? cls.circles.get(key)?.path : cls.paths.get(key);
@@ -53,7 +53,7 @@ export function drawCaptureLayers(context, captureLayers, toImagePx, scale) {
 }
 
 // a cleared canvas the size of the pane's overlay, with its transform, for drawing before compositing
-export function paneScratch(pane, name) {
+function paneScratch(pane, name) {
   const {ctx} = pane, scratch = pane[name] ??= document.createElement("canvas").getContext("2d");
   if (scratch.canvas.width !== ctx.canvas.width || scratch.canvas.height !== ctx.canvas.height) [scratch.canvas.width, scratch.canvas.height] = [ctx.canvas.width, ctx.canvas.height];
   scratch.setTransform(1, 0, 0, 1, 0, 0);
@@ -65,7 +65,7 @@ export function paneScratch(pane, name) {
 }
 
 // the nuclei masked to the regions, painted shallowest first so exclusion zones cut holes as in the counts
-export function composeNuclei(pane, nucleiCtx, rings, depths) {
+function composeNuclei(pane, nucleiCtx, rings, depths) {
   const {ctx} = pane, mask = paneScratch(pane, "maskCtx");
   for (const i of [...rings.keys()].sort((a, b) => depths[a] - depths[b])) {
     const path = new Path2D();

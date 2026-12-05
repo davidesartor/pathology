@@ -4,7 +4,7 @@ import {loadScript} from "./dom.js";
 
 // geotiff.js's LZW decoder has a 4093-entry table, but TIFF LZW codes reach 4094 and it then loops forever.
 // Each code's string is a run already written to the output, so it is copied from there rather than walked back through a prefix chain
-export function decodeLZW(buffer) {
+function decodeLZW(buffer) {
   const input = new Uint8Array(buffer);
   const start = new Int32Array(4096), length = new Uint16Array(4096).fill(1, 0, 256);
   let out = new Uint8Array(input.length * 4), size = 0;
@@ -36,7 +36,7 @@ export function decodeLZW(buffer) {
   return out.slice(0, size).buffer;
 }
 // LZW tiles are decoded on a few workers, in parallel and without stalling the page; the page decodes them itself if workers fail
-export const lzwWorkers = (() => {
+const lzwWorkers = (() => {
   try {
     const code = `${decodeLZW}\nonmessage = ({data: {id, buffer}}) => { try { const out = decodeLZW(buffer); postMessage({id, out}, [out]); } catch (error) { postMessage({id, error: String(error)}); } };`;
     const url = URL.createObjectURL(new Blob([code], {type: "text/javascript"}));
@@ -51,8 +51,8 @@ export const lzwWorkers = (() => {
     });
   } catch { return []; }
 })();
-export let lzwJobs = 0;
-export class LZWDecoder extends GeoTIFF.BaseDecoder {
+let lzwJobs = 0;
+class LZWDecoder extends GeoTIFF.BaseDecoder {
   decodeBlock(buffer) {
     if (!lzwWorkers.length) return decodeLZW(buffer);
     const worker = lzwWorkers.reduce((least, worker) => worker.jobs.size < least.jobs.size ? worker : least);
@@ -66,7 +66,7 @@ export class LZWDecoder extends GeoTIFF.BaseDecoder {
 GeoTIFF.addDecoder(5, async () => LZWDecoder);
 
 // Aperio SVS tiles are JPEG 2000 codestreams (33003 YCbCr, 33005 RGB); OpenJPEG returns them as interleaved RGB, upsampling chroma itself
-export let jpeg2000 = null;
+let jpeg2000 = null;
 // a codestream's samples, interleaved, with its size
 export async function decodeJPEG2000(codestream) {
   jpeg2000 ??= fetch("https://cdn.jsdelivr.net/npm/@cornerstonejs/codec-openjpeg@1.3.6/dist/openjpegwasm_decode.wasm", {integrity: "sha384-vnERhjKq0JjqCuNAa/LFmVQcF6vG6mYNF49WJQCnRMAV/t9yMtqThwjxHTJ6uE4D"})
@@ -85,10 +85,10 @@ export class JPEG2000Decoder extends GeoTIFF.BaseDecoder {
 for (const compression of [33003, 33005, 34712]) GeoTIFF.addDecoder(compression, async () => JPEG2000Decoder);
 
 // JPEG XR (Zeiss CZI tiles, TIFFs) and JPEG XL (TIFFs) decode in WebAssembly, each loaded when first needed; both come back as RGBA
-export const JPEGXR_SCRIPT = "https://cdn.jsdelivr.net/npm/jpegxr@0.3.0/wasm/jpegxr.js";
-export const JPEGXL_ROOT = "https://cdn.jsdelivr.net/npm/@jsquash/jxl@1.3.0/";
-export let jpegxrCodec = null;
-export let jpegxlCodec = null;
+const JPEGXR_SCRIPT = "https://cdn.jsdelivr.net/npm/jpegxr@0.3.0/wasm/jpegxr.js";
+const JPEGXL_ROOT = "https://cdn.jsdelivr.net/npm/@jsquash/jxl@1.3.0/";
+let jpegxrCodec = null;
+let jpegxlCodec = null;
 export async function decodeJPEGXR(bytes) {
   jpegxrCodec ??= loadScript(JPEGXR_SCRIPT, "sha384-tEySVMa34aM1JEsRir0z919nV/De5kp0PSwWen/++CUvqpPDzdejwfz73CFHqWOR").then(() => window.jpegxr());
   const {width, height, pixelInfo: {channels, bitDepth, bitsPerPixel, bgr}, bytes: pixels} = (await jpegxrCodec).decode(bytes);
@@ -104,7 +104,7 @@ export async function decodeJPEGXR(bytes) {
   }
   return new ImageData(rgba, width, height);
 }
-export async function decodeJPEGXL(bytes) {
+async function decodeJPEGXL(bytes) {
   jpegxlCodec ??= Promise.all([
     import(`${JPEGXL_ROOT}decode.js`),
     fetch(`${JPEGXL_ROOT}codec/dec/jxl_dec.wasm`, {integrity: "sha384-nJrefhoZ7HToq7VA6kbP3TG/g8+eD4UjhgDkyl0D6a6JtkP/2kj3MlygJWP6k/Ex"}).then(response => response.arrayBuffer()).then(WebAssembly.compile),
@@ -112,16 +112,16 @@ export async function decodeJPEGXL(bytes) {
   return (await jpegxlCodec)(bytes.slice().buffer);
 }
 // as TIFF tile decoders: the RGBA cut to the directory's samples per px
-export const rgbaSamples = ({data}, samples) => {
+const rgbaSamples = ({data}, samples) => {
   if (samples === 4) return data.buffer;
   const out = new Uint8Array(data.length / 4 * samples);
   for (let i = 0, j = 0; i < data.length; i += 4, j += samples) for (let s = 0; s < samples; s++) out[j + s] = data[i + s];
   return out.buffer;
 };
-export class JPEGXRDecoder extends GeoTIFF.BaseDecoder {
+class JPEGXRDecoder extends GeoTIFF.BaseDecoder {
   async decodeBlock(buffer) { return rgbaSamples(await decodeJPEGXR(new Uint8Array(buffer)), this.parameters?.samplesPerPixel ?? 3); }
 }
-export class JPEGXLDecoder extends GeoTIFF.BaseDecoder {
+class JPEGXLDecoder extends GeoTIFF.BaseDecoder {
   async decodeBlock(buffer) { return rgbaSamples(await decodeJPEGXL(new Uint8Array(buffer)), this.parameters?.samplesPerPixel ?? 3); }
 }
 GeoTIFF.addDecoder(34934, async () => JPEGXRDecoder);

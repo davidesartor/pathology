@@ -10,7 +10,7 @@ import {isVSI, openVSI} from "./vsi.js";
 // a slide entry is {name} with what its kind is read from: {file} (TIFF-like single files), {mrxs}, {dicom}, {vms, index} or {vsi, stacks}.
 // It is listed at once, and read when first shown, which adds what its reader returns:
 // {width, height, mpp, metadata, associated, background, source, drawRegion, ...}
-export const isTIFF = name => /\.(tiff?|btf|tf8|svs|ndpi|scn|bif|svslide|czi)$/i.test(name);  // TIFF-like single files
+const isTIFF = name => /\.(tiff?|btf|tf8|svs|ndpi|scn|bif|svslide|czi)$/i.test(name);  // TIFF-like single files
 export const slideName = file => file.name.replace(/\.[^.]+$/, "").replace(/\.ome$/i, "");
 const fileReader = name => /\.ndpi$/i.test(name) ? openNDPI : /\.svslide$/i.test(name) ? openSakura : /\.czi$/i.test(name) ? openCZI : openTIFF;
 const read = entry => entry.vsi ? openVSI(entry.vsi, entry.stacks) : entry.mrxs ? openMRXS(entry.mrxs) : entry.dicom ? openDICOM(entry.dicom)
@@ -21,10 +21,10 @@ export const openEntry = entry => entry.opening ??= read(entry).then(opened => O
 const hasSlidedat = files => files.some(file => file.name.toLowerCase() === "slidedat.ini");
 const mrxsEntry = (name, files) => ({name, mrxs: new Map(files.map(file => [file.name.toLowerCase(), file]))});
 // a DICOM slide is the folder holding its .dcm files, named after it
-export const isDICOM = name => /\.dcm$/i.test(name);
+const isDICOM = name => /\.dcm$/i.test(name);
 const dicomEntry = (name, files) => ({name, dicom: files.filter(file => isDICOM(file.name))});
 // a Hamamatsu VMS or VMU slide is its index file and the images it names, in one folder
-export const isVMS = name => /\.(vms|vmu)$/i.test(name);
+const isVMS = name => /\.(vms|vmu)$/i.test(name);
 const vmsEntry = (index, files) => ({name: slideName(index), index, vms: new Map(files.map(file => [file.name.toLowerCase(), file]))});
 // the slide a folder's own files make, if any: MRXS (Slidedat.ini), Hamamatsu VMS/VMU (an index file) or DICOM (.dcm files)
 const folderSlide = (name, files) => hasSlidedat(files) ? mrxsEntry(name, files) : files.some(file => isVMS(file.name)) ? vmsEntry(files.find(file => isVMS(file.name)), files)

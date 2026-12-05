@@ -7,7 +7,7 @@ import {addROIs} from "./roi.js";
 // GeoJSON files as layers of a pane's slide: one layer per file, one per folder (watched where the browser gives folder handles)
 
 // merge every GeoJSON among files into one layer
-export async function addLayer(pane, name, files) {
+async function addLayer(pane, name, files) {
   files = files.filter(file => isGeoJSON(file.name)).sort((a, b) => a.name.localeCompare(b.name));
   if (!files.length) return;
   const slide = pane.slide;  // the pane may show another by the time the files are read

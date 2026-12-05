@@ -5,14 +5,14 @@ import {fromYCbCr, nextImageId, pyramidSource, readLevel, regionReader} from "./
 // a DICOM whole-slide image is a folder of .dcm files of one series: each pyramid level (or part of one, a concatenation) is a file whose
 // frames are tiles of the level, in row order (TILED_FULL) or each placed by its own position (TILED_SPARSE), and the label, overview
 // and thumbnail photos are files of their own. Only explicit VR little endian files are read. The layout follows OpenSlide's dicom reader
-export const DICOM_LONG_VRS = new Set(["OB", "OD", "OF", "OL", "OV", "OW", "SQ", "SV", "UC", "UN", "UR", "UT", "UV"]);
-export const DICOM_NUMBER_SIZES = {US: 2, SS: 2, UL: 4, SL: 4, FL: 4, FD: 8, UV: 8, SV: 8};
-export const DECODED_FRAMES = 96;  // ~0.3 MB each for 256 px tiles
-export const decodedFrames = new Map();
-export const dicomTag = (view, at) => (view.getUint16(at, true) << 16 | view.getUint16(at + 2, true)) >>> 0;
+const DICOM_LONG_VRS = new Set(["OB", "OD", "OF", "OL", "OV", "OW", "SQ", "SV", "UC", "UN", "UR", "UT", "UV"]);
+const DICOM_NUMBER_SIZES = {US: 2, SS: 2, UL: 4, SL: 4, FL: 4, FD: 8, UV: 8, SV: 8};
+const DECODED_FRAMES = 96;  // ~0.3 MB each for 256 px tiles
+const decodedFrames = new Map();
+const dicomTag = (view, at) => (view.getUint16(at, true) << 16 | view.getUint16(at + 2, true)) >>> 0;
 // a dataset's elements by tag, sequences as arrays of datasets; reading stops at the pixel data, whose place is kept.
 // A read past the buffer throws a RangeError, and the caller reads more of the file
-export function dicomElements(view, at, end) {
+function dicomElements(view, at, end) {
   const elements = new Map();
   while (at < end) {
     const tag = dicomTag(view, at);
@@ -44,11 +44,11 @@ export function dicomElements(view, at, end) {
   }
   return {elements, at};
 }
-export const dicomText = (elements, tag) => {
+const dicomText = (elements, tag) => {
   const bytes = elements?.get(tag)?.bytes;
   return bytes ? new TextDecoder().decode(bytes).replace(/[\0 ]+$/, "").trim() || null : null;
 };
-export function dicomNumbers(elements, tag) {
+function dicomNumbers(elements, tag) {
   const element = elements?.get(tag);
   if (!element?.bytes) return [];
   const size = DICOM_NUMBER_SIZES[element.vr];
@@ -57,11 +57,11 @@ export function dicomNumbers(elements, tag) {
   const read = {US: "getUint16", SS: "getInt16", UL: "getUint32", SL: "getInt32", FL: "getFloat32", FD: "getFloat64", UV: "getBigUint64", SV: "getBigInt64"}[element.vr];
   return Array.from({length: element.bytes.length / size}, (_, i) => Number(view[read](i * size, true)));
 }
-export const dicomNumber = (elements, tag) => dicomNumbers(elements, tag)[0] ?? null;
-export const dicomItem = (elements, ...tags) => tags.reduce((item, tag) => item?.get(tag)?.[0], elements);
+const dicomNumber = (elements, tag) => dicomNumbers(elements, tag)[0] ?? null;
+const dicomItem = (elements, ...tags) => tags.reduce((item, tag) => item?.get(tag)?.[0], elements);
 
 // a file's elements up to its pixel data, or null if it is not a DICOM file; more of the file is read until they fit
-export async function readDICOMHeader(file) {
+async function readDICOMHeader(file) {
   for (let size = 1 << 20; ; size *= 4) {
     const buffer = await file.slice(0, size).arrayBuffer(), view = new DataView(buffer);
     if (buffer.byteLength < 144 || new TextDecoder().decode(new Uint8Array(buffer, 128, 4)) !== "DICM") return null;
@@ -80,7 +80,7 @@ export async function readDICOMHeader(file) {
 
 // each frame's byte range in the file: uncompressed frames follow each other; compressed ones are items of the pixel data, found from
 // the extended or basic offset table, or else by walking the items, one per frame
-export async function dicomFrameRanges(header, count) {
+async function dicomFrameRanges(header, count) {
   const {file, elements} = header, pixels = elements.get(0x7fe00010);
   if (!pixels) throw new Error("DICOM image has no pixel data");
   if (pixels.length !== 0xffffffff) {
@@ -110,7 +110,7 @@ export async function dicomFrameRanges(header, count) {
   throw new Error("DICOM frames split into several items, with no offset table");
 }
 // a compressed frame's data: its items' contents, joined
-export function dicomFrameData(buffer) {
+function dicomFrameData(buffer) {
   const view = new DataView(buffer), parts = [];
   for (let at = 0; at + 8 <= buffer.byteLength && dicomTag(view, at) === 0xfffee000;) {
     const length = view.getUint32(at + 4, true);
@@ -122,13 +122,13 @@ export function dicomFrameData(buffer) {
   parts.reduce((at, part) => (data.set(part, at), at + part.length), 0);
   return data;
 }
-export const DICOM_SYNTAXES = {
+const DICOM_SYNTAXES = {
   "1.2.840.10008.1.2.1": "uncompressed", "1.2.840.10008.1.2.4.50": "JPEG", "1.2.840.10008.1.2.4.51": "JPEG",
   "1.2.840.10008.1.2.4.90": "JPEG 2000", "1.2.840.10008.1.2.4.91": "JPEG 2000",
   "1.2.840.10008.1.2.4.201": "HTJ2K", "1.2.840.10008.1.2.4.202": "HTJ2K", "1.2.840.10008.1.2.4.203": "HTJ2K",
 };
 // a frame as a bitmap. JPEGs whose samples are RGB, not YCbCr, get an Adobe marker saying so, or the browser converts them as YCbCr
-export async function decodeDICOMFrame(instance, range) {
+async function decodeDICOMFrame(instance, range) {
   const {syntax, columns, rows, samples, photometric, planar} = instance;
   const buffer = await instance.file.slice(...range).arrayBuffer();
   const kind = DICOM_SYNTAXES[syntax];
@@ -154,7 +154,7 @@ export async function decodeDICOMFrame(instance, range) {
 }
 
 // one image of the series (a level, or a photo) from the files holding its frames; tiles left out of a sparse image are white
-export async function dicomImage(headers) {
+async function dicomImage(headers) {
   const tiles = new Map();
   let first = null;
   for (const header of headers) {

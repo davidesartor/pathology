@@ -11,7 +11,7 @@ import {readFeatures, regionRings, saveGeoJSON, featureCollection} from "./geojs
 const DRAWN_COLOR = [0, 255, 255];
 const EXCLUSION_COLOR = [255, 60, 60];
 
-export function drawnLayer(slide) {
+function drawnLayer(slide) {
   const layer = layersOf(slide).find(layer => layer.drawn) ?? newLayer("ROIs", slide);
   layer.drawn ??= [];
   return layer;
@@ -48,7 +48,7 @@ function undoROIs(slide) {
 
 // a brush stroke {points, radius, erase} in slide px, laid on the slide's ROIs: painting joins those it touches, and a gap left
 // inside one, or erased from it, is an exclusion zone. A stroke that changes nothing, as erasing within a zone, leaves no undo step
-export function strokeROIs(slide, stroke) {
+function strokeROIs(slide, stroke) {
   if (stroke.erase && !layersOf(slide).some(layer => layer.drawn)) return;
   const layer = drawnLayer(slide), drawn = strokeRings(layer.drawn, stroke);
   if (drawn !== layer.drawn) changeDrawn(layer, drawn);

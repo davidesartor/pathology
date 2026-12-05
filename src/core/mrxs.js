@@ -13,7 +13,7 @@ export function parseINI(text) {
   }
   return groups;
 }
-export const MRXS_IMAGE_CACHE = 64;  // decoded camera images kept, ~3 MB each
+const MRXS_IMAGE_CACHE = 64;  // decoded camera images kept, ~3 MB each
 export async function openMRXS(folder) {
   const file = name => folder.get(name.toLowerCase()) ?? (() => { throw new Error(`its folder has no ${name}`); })();
   const ini = parseINI(await file("Slidedat.ini").text());

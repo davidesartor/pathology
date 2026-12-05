@@ -4,7 +4,7 @@ import {app, panes} from "./state.js";
 // how a pane's slide answers mice, fingers, pencils and trackpads while a tool is on.
 // A tool that `draws` takes drags, so they neither pan nor zoom; one that only `clicks` leaves drags to pan
 
-export function setFingersDraw(on) {
+function setFingersDraw(on) {
   app.fingersDraw = on;
   panes.forEach(pane => pane.applyGestures());
 }

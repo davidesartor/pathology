@@ -6,11 +6,11 @@ import {imageBlob, pyramidSource, readLevel, regionReader} from "./pyramid.js";
 // Olympus/Evident VSI (cellSens, VS120, VS200): the .vsi file is a TIFF holding small photos and a tree of tags describing each
 // pyramid (its name, size, tile origin, px size and objective); the pyramids' tiles are in _name_/stackN/frame_t.ets files, each a
 // table of chunks, one tile of one level each, in JPEG, JPEG 2000, PNG, BMP or raw. The layout follows Bio-Formats' cellSens reader
-export const VSI_COMPRESSIONS = {0: "uncompressed", 2: "JPEG", 3: "JPEG 2000", 8: "PNG", 9: "BMP"};
-export const VSI_TILE_CACHE = 64;
+const VSI_COMPRESSIONS = {0: "uncompressed", 2: "JPEG", 3: "JPEG 2000", 8: "PNG", 9: "BMP"};
+const VSI_TILE_CACHE = 64;
 export const isVSI = name => /\.vsi$/i.test(name);
 // the pyramids the tag tree describes, in order of their metadata blocks
-export function vsiPyramids(view) {
+function vsiPyramids(view) {
   const pyramids = [];
   let index = -1, previous = 0;
   const utf16 = (at, length) => new TextDecoder("utf-16le").decode(new Uint8Array(view.buffer, view.byteOffset + at, length)).replace(/\0.*$/s, "");
@@ -53,7 +53,7 @@ export function vsiPyramids(view) {
   return pyramids;
 }
 // an ETS file's tile format and the chunk table of its first plane, by level
-export async function readETS(file) {
+async function readETS(file) {
   const read = async (offset, length) => new DataView(await file.slice(offset, offset + length).arrayBuffer());
   const head = await read(0, 64);
   if (cziText(head, 0, 4) !== "SIS") throw new Error(`${file.name} is not an ETS file`);
@@ -79,7 +79,7 @@ export async function readETS(file) {
   }
   return {file, channels, compression, tileWidth, tileHeight, background, bgr, levels};
 }
-export async function decodeVSITile(ets, [offset, length]) {
+async function decodeVSITile(ets, [offset, length]) {
   const bytes = new Uint8Array(await ets.file.slice(offset, offset + length).arrayBuffer());
   const {compression, tileWidth, tileHeight, channels, bgr} = ets;
   if (compression === 2) return createImageBitmap(new Blob([bytes], {type: "image/jpeg"}), {colorSpaceConversion: "none"});
@@ -98,7 +98,7 @@ export async function decodeVSITile(ets, [offset, length]) {
   return createImageBitmap(new ImageData(rgba, width, height));
 }
 // a pyramid's levels: level n is 2^n times smaller, its tiles placed on a grid shifted by the tile origin, on the background colour
-export function vsiLevels(ets, pyramid) {
+function vsiLevels(ets, pyramid) {
   const decoded = new Map(), [width, height] = [pyramid.width, pyramid.height];
   const tile = chunk => {
     let bitmap = decoded.get(chunk);

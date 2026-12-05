@@ -5,7 +5,7 @@ import {ringArea} from "../core/geometry.js";
 // the ROIs and annotations shown among a slide's layers: nuclei outside them are left out of the counts and hidden
 export const shownRings = from => from.flatMap(layer => [...layer.classes.values()]).filter(cls => !cls.detection && cls.visible).flatMap(cls => cls.rings);
 // with their nesting depths, kept with the slide until the rings change
-export const NO_REGIONS = {rings: [], depths: []};
+const NO_REGIONS = {rings: [], depths: []};
 export function shownRegions(from) {
   const slide = from[0]?.slide;
   if (!slide) return NO_REGIONS;
@@ -58,7 +58,7 @@ export function insideCounts(layer) {
 }
 
 // lymphocytes / (lymphocytes + tumor cells), lymphocytes / all nuclei and lymphocytes per mm², over the given nuclei counts
-export const LYMPHOCYTE = /^(lymphocytes?|inflammatory)$/i, TUMOR = /^(tumou?r|neoplastic)$/i;
+const LYMPHOCYTE = /^(lymphocytes?|inflammatory)$/i, TUMOR = /^(tumou?r|neoplastic)$/i;
 export function lymphocyteStats(counts, areaMm2) {
   const nuclei = [...counts.keys()];
   const lymphocytes = nuclei.filter(cls => LYMPHOCYTE.test(cls.name)), tumor = nuclei.filter(cls => TUMOR.test(cls.name));

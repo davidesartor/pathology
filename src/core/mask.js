@@ -7,7 +7,7 @@ const MASK_SIDE = 4000;  // most mask px per side, within iOS's canvas limit
 // each group's rings that meet `box` (grown until no more do, so holes come with their regions) are filled even-odd into a mask,
 // one group over another, `stroke` is laid on it, and the mask is traced back to rings; the other rings are kept as they are.
 // Null if the stroke changes nothing, e.g. erasing within a hole
-export function remask(groups, box, minCell, stroke = null) {
+function remask(groups, box, minCell, stroke = null) {
   let [x0, y0, x1, y1] = box;
   const rings = groups.flatMap((rings, group) => rings.map(ring => ({ring, group, box: ringBox(ring)}))), taken = new Set();
   for (let grew = true; grew;) {
@@ -41,7 +41,7 @@ export function remask(groups, box, minCell, stroke = null) {
 }
 
 // a brush stroke {points, radius, erase} in slide px, laid on a mask
-export function layStroke(ctx, {points, radius, erase}) {
+function layStroke(ctx, {points, radius, erase}) {
   ctx.globalCompositeOperation = erase ? "destination-out" : "source-over";
   ctx.beginPath();
   if (points.length === 1) {
@@ -55,7 +55,7 @@ export function layStroke(ctx, {points, radius, erase}) {
 }
 
 // whether any mask px crossed half opacity, which is where rings are traced
-export function maskChanged(before, after) {
+function maskChanged(before, after) {
   for (let i = 3; i < after.length; i += 4) if ((before[i] >= 128) !== (after[i] >= 128)) return true;
   return false;
 }
@@ -73,7 +73,7 @@ function strokeDistance(points, [x, y]) {
 
 // a traced ring the stroke stayed clear of retraces a ring it left alone, which is kept as it was:
 // traced again on every stroke, a ring would drift, and shrink, by up to a mask px each time
-export function keepUntouched(traced, rings, {points, radius}, cell) {
+function keepUntouched(traced, rings, {points, radius}, cell) {
   const reach = radius + 2 * cell, slack = 2 * cell + 1, left = rings.map(ring => ({ring, box: ringBox(ring)}));
   return traced.map(ring => {
     if (ring.some(point => strokeDistance(points, point) <= reach)) return ring;
@@ -105,7 +105,7 @@ export function strokeTouches(rings, {points, radius}) {
 
 // marching squares at half opacity: rings in mask px around the opaque parts, each edge placed between px by their opacity
 const MARCHING = {1: ["LB"], 2: ["BR"], 3: ["LR"], 4: ["RT"], 6: ["BT"], 7: ["LT"], 8: ["TL"], 9: ["TB"], 11: ["TR"], 12: ["RL"], 13: ["RB"], 14: ["BL"]};
-export function traceMask(data, width, height) {
+function traceMask(data, width, height) {
   const value = (x, y) => data[4 * (y * width + x) + 3];
   const next = new Map(), position = new Map();
   // a crossed edge's key: even for the edge from px (x, y) to its right, odd for the one down from it
@@ -144,7 +144,7 @@ export function traceMask(data, width, height) {
 }
 
 // Douglas–Peucker on a ring, split at its point farthest from the first; returns it closed
-export function simplifyRing(ring, tolerance) {
+function simplifyRing(ring, tolerance) {
   const points = [...ring, ring[0]], keep = new Uint8Array(points.length);
   const far = ring.reduce((best, point, i) => Math.hypot(point[0] - ring[0][0], point[1] - ring[0][1]) > Math.hypot(ring[best][0] - ring[0][0], ring[best][1] - ring[0][1]) ? i : best, 0);
   keep[0] = keep[far] = keep[points.length - 1] = 1;

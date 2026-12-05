@@ -6,7 +6,7 @@ import {compositeLevel, pyramidSource, readLevel, regionReader} from "./pyramid.
 // Hamamatsu VMS and VMU slides: an index file (.vms, .vmu) naming the full-resolution images (a grid of them in VMS), a map image at low
 // resolution and a macro photo, all in one folder. VMS images are JPEGs read in blocks of restart intervals, as NDPI levels are; VMU images
 // are NGR files: 12-bit RGB in 16-bit samples, stored in columns. Other focal planes are left out. The layout follows OpenSlide's hamamatsu reader
-export async function ngrLevel(file) {
+async function ngrLevel(file) {
   const head = new DataView(await file.slice(0, 28).arrayBuffer());
   if (head.byteLength < 28 || head.getUint8(0) !== 71 || head.getUint8(1) !== 78) throw new Error(`${file.name} is not an NGR image`);
   const [width, height, columnWidth, start] = [head.getInt32(4, true), head.getInt32(8, true), head.getInt32(12, true), head.getInt32(24, true)];

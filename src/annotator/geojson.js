@@ -3,7 +3,7 @@ import {saveFile} from "../core/capture.js";
 
 // reading and writing GeoJSON, as QuPath does
 // a FeatureCollection, a Feature, or QuPath's plain feature array
-export const featuresOf = json => Array.isArray(json) ? json : json.features ?? [json];
+const featuresOf = json => Array.isArray(json) ? json : json.features ?? [json];
 export const readFeatures = async file => featuresOf(JSON.parse(await file.text()));
 
 // big files are read feature by feature: a browser string holds at most ~512 MB, and merged predictions can be larger.
@@ -42,7 +42,7 @@ export async function* streamFeatures(file) {
 }
 
 // a file's polygons that are not nuclei are regions: ROIs, with holes as exclusion zones
-export const isRegion = ({geometry, properties}) => ["Polygon", "MultiPolygon"].includes(geometry?.type) && properties?.objectType !== "detection";
+const isRegion = ({geometry, properties}) => ["Polygon", "MultiPolygon"].includes(geometry?.type) && properties?.objectType !== "detection";
 export const isRegionsOnly = features => features.length > 0 && features.every(isRegion);
 export const regionRings = features => features.filter(isRegion).flatMap(({geometry}) => geometry.type === "Polygon" ? geometry.coordinates : geometry.coordinates.flat());
 

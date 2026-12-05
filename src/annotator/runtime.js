@@ -4,17 +4,17 @@ import {panes} from "../core/state.js";
 // nucleus detection on this computer: the model's weights come straight from Zenodo, it runs on the GPU through WebGPU,
 // and blocks are processed as predict_roi.py does, so results match its output
 export const MODELS = JSON.parse($("models").textContent || '{"checkpoints": {}, "graphs": {}}');
-export const ORT_URL = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.30.0/dist/";
+const ORT_URL = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.30.0/dist/";
 // SRI hashes of the runtime files, so a tampered CDN copy is refused
-export const ORT_FILES = {
+const ORT_FILES = {
   script: ["ort.webgpu.min.js", "sha384-6BOUZhMpgaXRZBIj89pTWET0c7xcMe1yHACreuaBy2kUZwLd2tzCmv7MzwZccHYH"],
   mjs: ["ort-wasm-simd-threaded.asyncify.mjs", "sha384-qViEcCGzsR/m8nlQwIsbYh7afN4thuraqFYDQY6huvmoLVoZq/eYawQ1wrv8nnhA"],
   wasm: ["ort-wasm-simd-threaded.asyncify.wasm", "sha384-EPVDLTxuO663dkZO/pcKJF6vOyyfq/5z9FY1oksN0UWFX2ABH4wDDZQHeNoUleWR"],
 };
-export const BATCH = 8;  // tiles per GPU run, unless the model says otherwise
-export const SPAN_GAP = 2 ** 20;  // weights closer than this in the checkpoint are fetched in one request
-export const MAX_SPAN = 32 * 2 ** 20;  // bytes per request at most, so large checkpoints download in parallel and in pieces
-export const PARALLEL_FETCHES = 4;
+const BATCH = 8;  // tiles per GPU run, unless the model says otherwise
+const SPAN_GAP = 2 ** 20;  // weights closer than this in the checkpoint are fetched in one request
+const MAX_SPAN = 32 * 2 ** 20;  // bytes per request at most, so large checkpoints download in parallel and in pieces
+const PARALLEL_FETCHES = 4;
 export const BLOCK_READ = BLOCK + 2 * CONTEXT;  // slide px per side read for a block
 
 // post-processing and image resampling run in a worker made from the nuclei-lib script, so the page stays responsive
@@ -32,8 +32,8 @@ onmessage = ({data: {id, task, args}}) => {
     postMessage({id, error: error.message});
   }
 };`], {type: "text/javascript"})));
-export const workerCalls = new Map();
-export let workerCallCount = 0;
+const workerCalls = new Map();
+let workerCallCount = 0;
 worker.onmessage = ({data: {id, result, error}}) => {
   const {resolve, reject} = workerCalls.get(id);
   workerCalls.delete(id);
@@ -79,10 +79,10 @@ export async function store(storeName, key, value) {
 export const jobs = {running: null, queue: []};
 // shown in every pane's Detect nuclei card
 export const setModelStatus = text => { for (const pane of panes) { pane.part("model-status").hidden = !text; pane.part("model-status").textContent = text; } };
-export const megabytes = bytes => `${Math.round(bytes / 1e6)} MB`;
+const megabytes = bytes => `${Math.round(bytes / 1e6)} MB`;
 
 // a byte range of url, retried on failure, including a connection dropped while `read` takes the body
-export async function fetchRetrying(url, range, read = response => response) {
+async function fetchRetrying(url, range, read = response => response) {
   for (let attempt = 1; ; attempt++) {
     try {
       const response = await fetch(url, {headers: {Range: `bytes=${range[0]}-${range[1] - 1}`}});
@@ -97,7 +97,7 @@ export async function fetchRetrying(url, range, read = response => response) {
 
 // the weights as export_web.py lays them out, in float32 or else converted to float16 as they arrive (halving the memory large models need):
 // fetched as byte ranges of the checkpoint, or streamed out of its zip when compressed
-export async function downloadWeights({url, source, copies, weightsBytes}, half, onProgress) {
+async function downloadWeights({url, source, copies, weightsBytes}, half, onProgress) {
   const sorted = [...copies].sort((a, b) => a[0] - b[0]);
   if (source.method === 0) {
     const weights = half ? new Uint16Array(weightsBytes / 4) : new Uint8Array(weightsBytes);
@@ -155,12 +155,12 @@ export async function downloadWeights({url, source, copies, weightsBytes}, half,
 }
 
 // a CDN file checked against its SRI hash, as a blob: URL
-export async function verifiedURL([name, integrity], type) {
+async function verifiedURL([name, integrity], type) {
   const response = await fetch(ORT_URL + name, {integrity});
   return URL.createObjectURL(new Blob([await response.arrayBuffer()], {type}));
 }
 
-export async function gunzip(base64) {
+async function gunzip(base64) {
   const bytes = Uint8Array.from(atob(base64), char => char.charCodeAt(0));
   return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
 }
@@ -239,8 +239,8 @@ export async function readRegion(fromSlide, x, y, size) {
 }
 
 // add one view's nucleus-class log-probabilities ([count, classes, plane], probabilities clamped as in inference.predict) to the running sum
-export const MIN_PROBABILITY = 2 ** -24;
-export function addClassLogProbabilities(logSum, probabilities, count, channels, plane) {
+const MIN_PROBABILITY = 2 ** -24;
+function addClassLogProbabilities(logSum, probabilities, count, channels, plane) {
   const nClasses = channels - 4;
   logSum ??= new Float32Array(count * nClasses * plane);
   for (let t = 0; t < count; t++)

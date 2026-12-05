@@ -7,14 +7,14 @@ export const CELL = 2048;  // slide px per side of the grid nuclei are bucketed 
 export const OVERVIEW = 16;  // slide px per pixel of the dot map nuclei are drawn as when too many are on screen to stroke
 export const MIN_DETECTION_SCALE = 0.4;  // screen px per slide px below which outlines are a few px wide: unreadable, and slow to stroke
 export const MAX_CIRCLES = 200e3;  // nuclei on screen up to which, zoomed out, each is stroked as a circle; past it, a frame takes over 20 ms
-export const DEFAULT_COLOR = [255, 255, 0];
-export const UNCERTAIN = "uncertain class";
-export const HALO_COLOR = [255, 255, 255];
-export const CONFIDENCE_LEVELS = 8;  // opacity steps nuclei with class logits are drawn in, from chance to certain
-export const LEAST_OPACITY = 0.15;
+const DEFAULT_COLOR = [255, 255, 0];
+const UNCERTAIN = "uncertain class";
+const HALO_COLOR = [255, 255, 255];
+const CONFIDENCE_LEVELS = 8;  // opacity steps nuclei with class logits are drawn in, from chance to certain
+const LEAST_OPACITY = 0.15;
 export const HALO_GAP = 3;  // slide px between a nucleus and its uncertainty ring
 export const NOT_NUCLEUS = "not a nucleus";
-export const NOT_NUCLEUS_COLOR = [140, 140, 140];
+const NOT_NUCLEUS_COLOR = [140, 140, 140];
 export const SELECTED_COLOR = [0, 255, 255];
 export const REVIEW_SCALE = 2;  // screen px per slide px when stepping through uncertain nuclei
 export const MANUAL_REVIEW = false;  // hides the uncertainty rings and sliders, and selecting and labelling nuclei, until review mode is fixed
@@ -35,7 +35,7 @@ export function layersChanged() {
   redraw();
 }
 
-export function toRGB(color) {
+function toRGB(color) {
   if (Array.isArray(color)) return color.slice(0, 3);
   if (typeof color === "number") return [(color >> 16) & 255, (color >> 8) & 255, color & 255];  // QuPath packed ARGB
   return DEFAULT_COLOR;
@@ -52,7 +52,7 @@ export function newLayer(name, slide) {
 }
 
 // one dot per nucleus, OVERVIEW slide px to a pixel, so a whole slide's nuclei draw as a single image
-export function newOverview({width, height}, color) {
+function newOverview({width, height}, color) {
   const canvas = document.createElement("canvas");
   [canvas.width, canvas.height] = [Math.ceil(width / OVERVIEW), Math.ceil(height / OVERVIEW)];
   const context = canvas.getContext("2d");
@@ -62,7 +62,7 @@ export function newOverview({width, height}, color) {
 
 // about the smallest circle around a ring: across the longer side of its bounding box, from the box's centre; the circle itself
 // for a round nucleus, near it for an oval one, and cheap enough to run once per nucleus as they load
-export function enclosingCircle(ring) {
+function enclosingCircle(ring) {
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
   for (let i = 0; i < ring.length; i++) {  // indexed, not destructured, which is slower here
     const x = ring[i][0], y = ring[i][1];
@@ -75,7 +75,7 @@ export function enclosingCircle(ring) {
 }
 
 // a nucleus as a circle in slide px, stroked when zoomed out, added to the path of the grid cell its centre is in
-export function addCircle(cls, x, y, radius) {
+function addCircle(cls, x, y, radius) {
   const key = `${Math.floor(x / CELL)},${Math.floor(y / CELL)}`;
   const cell = cls.circles.get(key) ?? cls.circles.set(key, {path: new Path2D(), count: 0}).get(key);
   cell.path.moveTo(x + radius, y);
@@ -172,7 +172,7 @@ export function addPolygon(cls, polygon) {
 }
 
 // a nucleus with class logits, kept by the cell of its circle as its outline, circle and index, to draw at the opacity of its class confidence
-export function addMember(cls, key, ring, i) {
+function addMember(cls, key, ring, i) {
   const members = (cls.members ??= new Map()).get(key) ?? cls.members.set(key, {rings: [], circles: [], nuclei: []}).get(key);
   const flat = new Float32Array(2 * ring.length);
   for (let j = 0; j < ring.length; j++) {
@@ -230,7 +230,7 @@ export function nucleusProbs(nuclei, i) {
 }
 
 // opacity step of nucleus i at `temperature` > 0: its most likely class's probability, from chance (0) to certain (CONFIDENCE_LEVELS - 1)
-export function confidenceLevel(nuclei, i, temperature) {
+function confidenceLevel(nuclei, i, temperature) {
   const k = nuclei.names.length, logits = nuclei.logits;
   let top = -Infinity, total = 0;
   for (let c = i * k; c < (i + 1) * k; c++) top = Math.max(top, logits[c]);

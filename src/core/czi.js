@@ -6,12 +6,12 @@ import {childText, pyramidSource, readLevel, regionReader, xmlDocument} from "./
 // on the slide, its stored size, compression and pixel type; the metadata XML gives the slide's size and scale, and attachments hold the
 // label, overview and thumbnail photos, as JPEGs or as CZIs of their own. Only the first channel, focal plane and time point are read.
 // The layout follows OpenSlide's zeiss reader
-export const CZI_TILE_CACHE = 64;
-export const CZI_PIXEL_TYPES = {0: "Gray8", 1: "Gray16", 3: "Bgr24", 4: "Bgr48", 9: "Bgra32"};
-export const CZI_COMPRESSIONS = {0: "uncompressed", 1: "JPEG", 4: "JPEG XR", 5: "Zstandard", 6: "Zstandard"};
+const CZI_TILE_CACHE = 64;
+const CZI_PIXEL_TYPES = {0: "Gray8", 1: "Gray16", 3: "Bgr24", 4: "Bgr48", 9: "Bgra32"};
+const CZI_COMPRESSIONS = {0: "uncompressed", 1: "JPEG", 4: "JPEG XR", 5: "Zstandard", 6: "Zstandard"};
 export const cziText = (view, at, length) => new TextDecoder().decode(new Uint8Array(view.buffer, view.byteOffset + at, length)).replace(/\0.*$/s, "");
 // the subblocks of the CZI that starts at `base` (another file's attachment may hold one), with their file positions made absolute
-export async function readCZI(file, base) {
+async function readCZI(file, base) {
   const read = async (offset, length) => new DataView(await file.slice(offset, offset + length).arrayBuffer());
   const header = await read(base, 112);
   if (cziText(header, 0, 16) !== "ZISRAWFILE") throw new Error("not a Zeiss CZI file");
@@ -41,9 +41,9 @@ export async function readCZI(file, base) {
   }
   return {base, subblocks, metadataAt: metadataAt && base + metadataAt, attachmentsAt: attachmentsAt && base + attachmentsAt};
 }
-export let cziZstd = null;
+let cziZstd = null;
 // a subblock's pixels as a bitmap
-export async function decodeCZISubblock(file, block) {
+async function decodeCZISubblock(file, block) {
   const head = new DataView(await file.slice(block.position, block.position + 48).arrayBuffer());
   const [metadataSize, dataSize] = [head.getInt32(32, true), Number(head.getBigInt64(40, true))];
   const dataAt = block.position + 32 + Math.max(256, 16 + block.entryLength) + metadataSize;

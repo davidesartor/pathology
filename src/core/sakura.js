@@ -5,7 +5,7 @@ import {openSQLite} from "./sqlite.js";
 // a Sakura SVSlide file is an SQLite database. Each tile is three gray JPEGs, red, green and blue, stored under an id
 // "T;x|y;downsample;colour;focal plane" in a table the DataManagerSQLiteConfigXPO table names; the label, macro and thumbnail photos
 // are JPEGs in the slide's tables. The middle focal plane is read. The layout follows OpenSlide's sakura reader
-export const SAKURA_TILE_CACHE = 64;
+const SAKURA_TILE_CACHE = 64;
 export async function openSakura(file) {
   const db = await openSQLite(file);
   if (!db) throw new Error("not an SQLite file");

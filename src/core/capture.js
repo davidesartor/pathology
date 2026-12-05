@@ -1,4 +1,4 @@
-import {remembered, remember} from "./dom.js";
+import {remembered} from "./dom.js";
 import {turnedBox} from "./geometry.js";
 import {drawCaption} from "./draw.js";
 
@@ -82,7 +82,7 @@ export function whiteBehind(canvas) {
 
 // saved where the user picks (Chrome) or as a download; the picker opens first, while the click still allows it, and `render` then
 // makes the blob. Whether it was saved: false if the user closed the picker
-export const FILE_TYPES = {
+const FILE_TYPES = {
   png: {description: "PNG image", accept: {"image/png": [".png"]}},
   jpeg: {description: "JPEG image", accept: {"image/jpeg": [".jpg"]}},
   geojson: {description: "GeoJSON", accept: {"application/geo+json": [".geojson"]}},

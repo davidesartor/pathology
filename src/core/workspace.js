@@ -11,7 +11,7 @@ export const follow = (source, target) => {
   target.viewport.panTo(source.viewport.getCenter(true), true);
 };
 
-export function listSlides() {
+function listSlides() {
   slides.sort((a, b) => a.name.localeCompare(b.name, undefined, {numeric: true}));
   for (const pane of panes) {
     pane.renderTabs();
@@ -64,7 +64,7 @@ export function closeSlide(entry) {
 }
 
 // `from` names the folder or file the files came from, for the note when none of them is a slide
-export function addSlideFiles(files, from, entries = [], pane = app.activePane) {
+function addSlideFiles(files, from, entries = [], pane = app.activePane) {
   const added = [...looseSlides(files, entries, !!from), ...entries];
   if (!added.length) {
     const mrxs = files.find(file => /\.mrxs$/i.test(file.name));

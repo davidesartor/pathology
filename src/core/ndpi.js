@@ -6,11 +6,11 @@ import {openTIFF} from "./tiff.js";
 // high 4 bytes of every entry's value or offset. Each level is one JPEG strip with restart markers, the scanner's MCU starts tag saying
 // where each restart interval begins. A block of whole intervals is read as a JPEG of its own: the strip's header with the block's size,
 // then the intervals' data rejoined with renumbered restart markers. The layout follows OpenSlide's hamamatsu reader
-export const NDPI_BLOCK = 512;  // px a decoded block of restart intervals spans, at least
-export const DECODED_BLOCKS = 64;  // ~1 MB each
-export const decodedBlocks = new Map();
-export const NDPI_TYPE_SIZES = {1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 6: 1, 7: 1, 8: 2, 9: 4, 10: 8, 11: 4, 12: 8, 16: 8};
-export async function readNDPIDirectories(file) {
+const NDPI_BLOCK = 512;  // px a decoded block of restart intervals spans, at least
+const DECODED_BLOCKS = 64;  // ~1 MB each
+const decodedBlocks = new Map();
+const NDPI_TYPE_SIZES = {1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 6: 1, 7: 1, 8: 2, 9: 4, 10: 8, 11: 4, 12: 8, 16: 8};
+async function readNDPIDirectories(file) {
   const read = async (offset, length) => new DataView(await file.slice(offset, offset + length).arrayBuffer());
   const header = await read(0, 16);
   const little = header.getUint16(0) === 0x4949;
@@ -46,7 +46,7 @@ export async function readNDPIDirectories(file) {
 }
 
 // a level's JPEG header and how its restart intervals tile it
-export async function ndpiLevel(file, tags) {
+async function ndpiLevel(file, tags) {
   const [start, length] = [tags.get(273)[0], tags.get(279)[0]];
   // the scanner's MCU starts, relative to the strip
   const [low, high] = [tags.get(65426), tags.get(65432)];
@@ -98,7 +98,7 @@ export async function jpegLevel(file, start, length, givenWidth, givenHeight, gi
   level.starts = starts ?? await scanRestartMarkers(file, start, length, headerLength, across * down);
   return level;
 }
-export async function scanRestartMarkers(file, start, length, headerLength, count) {
+async function scanRestartMarkers(file, start, length, headerLength, count) {
   const starts = [headerLength];
   const CHUNK = 1 << 24;
   let previous = 0;
@@ -114,7 +114,7 @@ export async function scanRestartMarkers(file, start, length, headerLength, coun
 }
 
 // block (bx, by) of a level, a JPEG of its own decoded once; the last ones decoded are kept, as neighbouring screen tiles share them
-export function ndpiBlock(level, bx, by) {
+function ndpiBlock(level, bx, by) {
   const key = `${level.key}/${bx}/${by}`;
   let block = decodedBlocks.get(key);
   decodedBlocks.delete(key);
@@ -142,7 +142,7 @@ export function ndpiBlock(level, bx, by) {
   return block;
 }
 // a level's pixels in [left, right) x [top, bottom), pieced together from the blocks they fall in
-export async function readNDPI(level, left, top, right, bottom) {
+async function readNDPI(level, left, top, right, bottom) {
   const [blockWidth, blockHeight] = [level.tileWidth * level.blockColumns, level.tileHeight * level.blockRows];
   const canvas = new OffscreenCanvas(right - left, bottom - top), context = canvas.getContext("2d");
   const reads = [];

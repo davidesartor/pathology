@@ -1,12 +1,12 @@
 // reading stored pyramid levels: TIFF tiles decoded once and kept, and the screen tiles and region reads every reader serves from its levels
 
 export const TIFF_TILE = 512;
-export const OVERVIEW_BYTES = 64e6;  // stored levels up to this size (RGB) are decoded whole, once, for zoomed-out tiles
+const OVERVIEW_BYTES = 64e6;  // stored levels up to this size (RGB) are decoded whole, once, for zoomed-out tiles
 // tile sources are told apart by a number in their tiles' cache keys, and stored levels by one in their decoded tiles'
 let sourceCount = 0;
 export const nextSourceId = () => ++sourceCount;
 
-export const tileRGBA = (rgb, width, height) => {
+const tileRGBA = (rgb, width, height) => {
   const rgba = new Uint8ClampedArray(width * height * 4).fill(255);
   for (let i = 0, j = 0; i < rgb.length; i += 3, j += 4) [rgba[j], rgba[j + 1], rgba[j + 2]] = [rgb[i], rgb[i + 1], rgb[i + 2]];
   return new ImageData(rgba, width, height);
@@ -15,19 +15,19 @@ export const tileRGBA = (rgb, width, height) => {
 // a stored level's pixels in [left, right) x [top, bottom) as RGBA. 8-bit interleaved tiles are decoded and copied in directly:
 // readRasters reads every sample through a DataView call, a third of the time spent on a tile.
 // Screen tiles rarely line up with stored ones, so neighbours share stored tiles: the last ones decoded are kept
-export const DECODED_TILES = 48;  // ~0.8 MB each for 512 px RGB
-export const decodedTiles = new Map();
+const DECODED_TILES = 48;  // ~0.8 MB each for 512 px RGB
+const decodedTiles = new Map();
 let imageCount = 0;
 export const nextImageId = () => ++imageCount;
 // white, in the colour space the tiles decode to (YCbCr JPEGs are converted after); further samples (alpha) opaque
-export function blankTile(image) {
+function blankTile(image) {
   const samples = image.getSamplesPerPixel(), directory = image.fileDirectory;
   const ycbcr = directory.getValue("PhotometricInterpretation") === 6 && directory.getValue("Compression") === 7;
   const tile = new Uint8Array(image.getTileWidth() * image.getTileHeight() * samples).fill(255);
   if (ycbcr) for (let i = 0; i < tile.length; i += samples) tile[i + 1] = tile[i + 2] = 128;
   return tile;
 }
-export function decodedTile(image, tx, ty, decoder) {
+function decodedTile(image, tx, ty, decoder) {
   const key = `${image.key ??= nextImageId()}/${tx}/${ty}`;
   let tile = decodedTiles.get(key);
   decodedTiles.delete(key);
@@ -52,13 +52,13 @@ export function fromYCbCr(rgba) {
   }
   return rgba;
 }
-export async function readRGBA(image, left, top, right, bottom) {
+async function readRGBA(image, left, top, right, bottom) {
   const pixels = await readStoredRGBA(image, left, top, right, bottom);
   const directory = image.fileDirectory;
   if (directory.getValue("PhotometricInterpretation") === 6 && directory.getValue("Compression") === 7) fromYCbCr(pixels.data);
   return pixels;
 }
-export async function readStoredRGBA(image, left, top, right, bottom) {
+async function readStoredRGBA(image, left, top, right, bottom) {
   const directory = image.fileDirectory;
   const samples = image.getSamplesPerPixel();
   const bytes = [...Array(samples).keys()].every(sample => image.getBitsPerSample(sample) === 8 && image.getSampleFormat(sample) === 1);
@@ -93,8 +93,8 @@ export async function readStoredRGBA(image, left, top, right, bottom) {
 
 // zoomed-out tiles each need many stored tiles of a small level; re-reading and decoding them per screen tile stalls WebKit.
 // Such a level is decoded once into a bitmap instead, kept for the last two slides shown (side-by-side compare)
-export const overviewBitmaps = [];
-export function overviewBitmap(image, readBitmap) {
+const overviewBitmaps = [];
+function overviewBitmap(image, readBitmap) {
   let entry = overviewBitmaps.find(entry => entry.image === image);
   if (!entry) {
     const [width, height] = [image.getWidth(), image.getHeight()];
@@ -192,8 +192,8 @@ export const childText = (node, selector) => node?.querySelector(selector)?.text
 
 // a copy of a level `factor` times smaller, made once when first read, by reading the level a piece at a time: zoomed-out views of
 // slides whose smallest stored level is large use it, rather than reading most of that level for each screen tile
-export const REDUCED_ABOVE = 4096;  // px, the longer side
-export function reducedLevel(image, factor, readBitmap) {
+const REDUCED_ABOVE = 4096;  // px, the longer side
+function reducedLevel(image, factor, readBitmap) {
   const [width, height] = [Math.ceil(image.getWidth() / factor), Math.ceil(image.getHeight() / factor)];
   const STEP = 512 * factor;
   let whole = null;

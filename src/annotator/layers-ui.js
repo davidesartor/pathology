@@ -1,4 +1,4 @@
-import {slides, panes, app, redraw} from "../core/state.js";
+import {slides, panes, redraw} from "../core/state.js";
 import {swatchButton} from "../core/areas.js";
 import {MANUAL_REVIEW, layersOf, layerViews, layersChanged, uncertainty, selection, toHex, fromHex, setClassColor, mergeClass, updateHalo, dotClasses, dotRadius} from "./layers.js";
 import {insideCounts, lymphocyteStats, statsNote, regionTable} from "./regions.js";
