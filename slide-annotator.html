@@ -2870,6 +2870,13 @@ function attachGestures(pane) {
     setFingersDraw(event.target.checked);
   });
 
+  // a press that draws stops the slide where it is: still gliding after a flick, it would carry the stroke along with it
+  viewer.addHandler("canvas-press", event => {
+    if (!pane.tool?.draws || fingerOnly(pane, event)) return;
+    viewer.viewport.panTo(viewer.viewport.getCenter(true), true);
+    viewer.viewport.zoomTo(viewer.viewport.getZoom(true), null, true);
+  });
+
   // a second finger turns a press into a pinch, which pans and zooms: what the press began is dropped
   const fingers = new Set();
   pane.penDown = false;

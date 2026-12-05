@@ -202,6 +202,8 @@ def test_fingers_pan_while_measuring_and_only_the_pen_draws_once_used(app: Page,
         touch("touchMove", (0, (300 + 10 * step, 300)))
     touch("touchEnd")
     assert len(app.evaluate("slide.areas")) == 3
+    # both strokes landed where they were drawn, though the slide was still gliding from the finger's pan
+    assert all(abs(np.hypot(*np.diff(area["ring"], axis=0)[0]) - 100) <= 1 for area in app.evaluate("slide.areas")[1:])
     assert app.evaluate(f"{switch}.checked")
 
     # a page cannot tell whether the pencil is still connected, so fingers draw again at the next visit
