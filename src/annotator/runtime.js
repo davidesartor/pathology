@@ -1,4 +1,4 @@
-import {$} from "../core/dom.js";
+import {$, loadScript} from "../core/dom.js";
 import {panes} from "../core/state.js";
 
 // nucleus detection on this computer: the model's weights come straight from Zenodo, it runs on the GPU through WebGPU,
@@ -154,10 +154,6 @@ export async function downloadWeights({url, source, copies, weightsBytes}, half,
   return half ? inWorker("half", weights.buffer, [weights.buffer]) : weights.buffer;
 }
 
-export function loadScript(src, integrity) {
-  return new Promise((resolve, reject) => document.head.append(Object.assign(document.createElement("script"), {src, integrity, crossOrigin: "anonymous", onload: resolve, onerror: () => reject(new Error(`could not load ${src}`))})));
-}
-
 // a CDN file checked against its SRI hash, as a blob: URL
 export async function verifiedURL([name, integrity], type) {
   const response = await fetch(ORT_URL + name, {integrity});
@@ -230,6 +226,12 @@ export async function readRegion(fromSlide, x, y, size) {
   const [left, top, right, bottom] = [Math.max(x, 0), Math.max(y, 0), Math.min(x + size, fromSlide.width), Math.min(y + size, fromSlide.height)];
   if (right <= left || bottom <= top) return rgb;
   const pixels = await fromSlide.image.readRasters({window: [left, top, right, bottom], samples: [0, 1, 2], interleave: true});
+  const directory = fromSlide.image.fileDirectory;
+  if (directory?.getValue("PhotometricInterpretation") === 6 && directory.getValue("Compression") === 7)  // see fromYCbCr
+    for (let i = 0; i < pixels.length; i += 3) {
+      const [y, cb, cr] = [pixels[i], pixels[i + 1] - 128, pixels[i + 2] - 128];
+      [pixels[i], pixels[i + 1], pixels[i + 2]] = [y + 1.402 * cr, y - 0.344136 * cb - 0.714136 * cr, y + 1.772 * cb].map(v => Math.min(255, Math.max(0, Math.round(v))));
+    }
   const rowBytes = (right - left) * 3;
   for (let row = top; row < bottom; row++)
     rgb.set(pixels.subarray((row - top) * rowBytes, (row - top + 1) * rowBytes), ((row - y) * size + left - x) * 3);

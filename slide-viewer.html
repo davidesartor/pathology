@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- built from src/ by build.py: edit there, not here -->
 <!-- slides never leave this device: the page may only download its pinned libraries -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net/npm/openseadragon@5.0.1/ https://cdn.jsdelivr.net/npm/geotiff@3.0.5/ https://cdn.jsdelivr.net/npm/@cornerstonejs/codec-openjpeg@1.3.6/; worker-src blob:; connect-src blob: https://cdn.jsdelivr.net/npm/@cornerstonejs/codec-openjpeg@1.3.6/; img-src blob: data: https://cdn.jsdelivr.net/npm/openseadragon@5.0.1/; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net/npm/openseadragon@5.0.1/ https://cdn.jsdelivr.net/npm/geotiff@3.0.5/ https://cdn.jsdelivr.net/npm/@cornerstonejs/codec-openjpeg@1.3.6/ https://cdn.jsdelivr.net/npm/jpegxr@0.3.0/ https://cdn.jsdelivr.net/npm/@jsquash/jxl@1.3.0/; worker-src blob:; connect-src blob: data: https://cdn.jsdelivr.net/npm/@cornerstonejs/codec-openjpeg@1.3.6/ https://cdn.jsdelivr.net/npm/@jsquash/jxl@1.3.0/; img-src blob: data: https://cdn.jsdelivr.net/npm/openseadragon@5.0.1/; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
 <title>Slide viewer</title>
 <style>
   :root {
@@ -224,10 +224,10 @@
     <div class="tabs" data-part="tabs" role="tablist" hidden></div>
     <button data-part="split" title="a second pane on the right, with its own slide, view and tools">Side by side</button>
     <button data-part="link" title="pan, zoom, rotate and flip both panes together">Link views</button>
-    <button data-part="open-slide" title="TIFF or SVS slides on this computer; they are read in place, never uploaded. For MRXS, use Open folder">Open slide</button>
-    <button data-part="open-slide-folder" title="every TIFF, SVS or MRXS slide in a folder, listed at once; each is read when picked. An MRXS slide is the folder beside its .mrxs file">Open folder</button>
+    <button data-part="open-slide" title="TIFF (including Philips), SVS, NDPI, SCN, BIF, SVSlide or CZI slides, or a DICOM slide's .dcm files, on this computer; they are read in place, never uploaded. For MRXS, use Open folder">Open slide</button>
+    <button data-part="open-slide-folder" title="every TIFF, SVS, NDPI, SCN, BIF, SVSlide, CZI, VSI, MRXS, VMS, VMU or DICOM slide in a folder, listed at once; each is read when picked. An MRXS slide is the folder beside its .mrxs file, a VSI slide its .vsi file and the _name_ folder beside it, a DICOM slide the folder of its .dcm files">Open folder</button>
   </div>
-  <p class="no-slides hud box" data-part="no-slides" hidden>Open a slide (.tiff, .svs, or an .mrxs folder) to start, or drop slides or folders anywhere.</p>
+  <p class="no-slides hud box" data-part="no-slides" hidden>Open a slide (.tiff, .svs, .ndpi, .scn, .bif, .svslide, .czi, or an .mrxs, VMS or DICOM folder) to start, or drop slides or folders anywhere.</p>
   <p class="loading hud box" data-part="loading" hidden></p>
 
   <div class="tools hud box" data-part="tools" role="toolbar" aria-label="tools" hidden>
@@ -327,9 +327,14 @@
   </dl>
   <p class="note keys">Keys work once the slide has been clicked. Each tool lists its own keys when picked.</p>
 </div>
-<input id="slide-file" type="file" accept=".tif,.tiff,.btf,.tf8,.svs,.mrxs" multiple hidden>
+<input id="slide-file" type="file" accept=".tif,.tiff,.btf,.tf8,.svs,.ndpi,.scn,.bif,.svslide,.czi,.vsi,.mrxs,.dcm,.vms,.vmu" multiple hidden>
 <input id="slide-folder" type="file" webkitdirectory hidden>
 <div id="drop" hidden><span>Drop slides or folders</span></div>
+<script type="importmap">{"integrity": {
+  "https://cdn.jsdelivr.net/npm/@jsquash/jxl@1.3.0/decode.js": "sha384-MY3djTEssqtGnHzTFn+n7EXt6YEoP+9Jvyju1V5+VrHvNDdviGxuQF/LxcF2MgT5",
+  "https://cdn.jsdelivr.net/npm/@jsquash/jxl@1.3.0/utils.js": "sha384-qpQF4UX3kZ+ElFHaRv+qox1ceW9h8MRHwNmWWYeQpEwnilAR5ADhZCb5rHnlmX/3",
+  "https://cdn.jsdelivr.net/npm/@jsquash/jxl@1.3.0/codec/dec/jxl_dec.js": "sha384-OVUtDrf9Am51biP6vZWJC1BeSlKKo6nQQPjlB+KF9eWNuazANiijG+IBV4RDRUMA"
+}}</script>
 <script src="https://cdn.jsdelivr.net/npm/openseadragon@5.0.1/build/openseadragon/openseadragon.min.js" integrity="sha384-Vh4b5HGyvDGMp6lVeYZe1zCqqyhS8oLTUC4SKIWmOuYH7nEuWiGIpSACopwLu9UD" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/geotiff@3.0.5/dist-browser/geotiff.js" integrity="sha384-QchpYxK+DqZYCChtK4SebrECTZEIQ0ahLhme9vwraN6KNxOGwtS66BG72wo1HQDN" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/@cornerstonejs/codec-openjpeg@1.3.6/dist/openjpegwasm_decode.js" integrity="sha384-2d0uFnefmrsUyM92krljsCy3fnu5wefwCwX0au75MDClK9PQa3FuUWhmvDNPrg68" crossorigin="anonymous"></script>
@@ -828,6 +833,10 @@ function onChoice(group, choose) {
   for (const button of group.querySelectorAll("[data-value]")) button.addEventListener("click", () => choose(button.dataset.value));
 }
 const isUndoKey = event => event.key === "Backspace" || event.key === "Delete" || (event.key === "z" && (event.metaKey || event.ctrlKey));
+// a script from a CDN, refused unless it matches its SRI hash
+const loadScript = (src, integrity) => new Promise((resolve, reject) => document.head.append(Object.assign(document.createElement("script"), {
+  src, integrity, crossOrigin: "anonymous", onload: resolve, onerror: () => reject(new Error(`could not load ${src}`)),
+})));
 
 // ---- core/tool-measure.js ----
 // measuring: a drag, or two clicks, draws a line kept with the slide's areas; shift snaps it level or upright on screen
@@ -1299,7 +1308,7 @@ window.addEventListener("keydown", event => { if (event.key === "Escape") closeP
 
 // ---- core/metadata.js ----
 // what a slide's files say about its scan, as label/value rows for the info box; unknown fields are left out
-const TIFF_COMPRESSIONS = {1: "uncompressed", 5: "LZW", 7: "JPEG", 8: "Deflate", 32946: "Deflate", 33003: "JPEG 2000", 33005: "JPEG 2000", 34712: "JPEG 2000", 50000: "Zstandard", 50001: "WebP"};
+const TIFF_COMPRESSIONS = {1: "uncompressed", 5: "LZW", 7: "JPEG", 8: "Deflate", 32946: "Deflate", 33003: "JPEG 2000", 33005: "JPEG 2000", 34712: "JPEG 2000", 50000: "Zstandard", 50001: "WebP", 34934: "JPEG XR", 50002: "JPEG XL", 52546: "JPEG XL"};
 function metadataRows({format, width, height, mpp, objective, levels, scanner, scanned, original, software, bytes}) {
   const fileSize = bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(bytes / 1e6))} MB`;
   return [
@@ -1317,92 +1326,12 @@ function metadataRows({format, width, height, mpp, objective, levels, scanner, s
   ].filter(([, value]) => value);
 }
 
-// ---- core/tiff.js ----
-// a TIFF on this computer, read in place: each screen tile is decoded from the finest stored level no finer than it needs.
-// Reduced levels come from OME-TIFF SubIFDs or from further images of the same shape; without them, zoomed-out views are slow
-// geotiff.js's LZW decoder has a 4093-entry table, but TIFF LZW codes reach 4094 and it then loops forever.
-// Each code's string is a run already written to the output, so it is copied from there rather than walked back through a prefix chain
-function decodeLZW(buffer) {
-  const input = new Uint8Array(buffer);
-  const start = new Int32Array(4096), length = new Uint16Array(4096).fill(1, 0, 256);
-  let out = new Uint8Array(input.length * 4), size = 0;
-  let bit = 0, width = 9, next = 258, previous = -1;
-  while (bit + width <= input.length * 8) {
-    const byte = bit >> 3;
-    const code = ((input[byte] << 16 | input[byte + 1] << 8 | input[byte + 2]) >>> (24 - width - (bit & 7))) & ((1 << width) - 1);
-    bit += width;
-    if (code === 257) break;
-    if (code === 256) { width = 9; next = 258; previous = -1; continue; }
-    const known = code < next;
-    if (!known && previous < 0) break;
-    const entryLength = known ? length[code] : length[previous] + 1;  // unknown code = previous string + its own first byte
-    if (size + entryLength > out.length) { const grown = new Uint8Array(out.length * 2); grown.set(out); out = grown; }
-    if (code < 256) out[size] = code;
-    else {
-      const [from, copied] = known ? [start[code], entryLength] : [size - length[previous], entryLength - 1];
-      for (let i = 0; i < copied; i++) out[size + i] = out[from + i];
-      if (!known) out[size + entryLength - 1] = out[size];
-    }
-    if (previous >= 0 && next < 4096) {
-      start[next] = size - length[previous];
-      length[next++] = length[previous] + 1;
-    }
-    if (next + 1 >= 1 << width && width < 12) width++;
-    size += entryLength;
-    previous = code;
-  }
-  return out.slice(0, size).buffer;
-}
-// LZW tiles are decoded on a few workers, in parallel and without stalling the page; the page decodes them itself if workers fail
-const lzwWorkers = (() => {
-  try {
-    const code = `${decodeLZW}\nonmessage = ({data: {id, buffer}}) => { try { const out = decodeLZW(buffer); postMessage({id, out}, [out]); } catch (error) { postMessage({id, error: String(error)}); } };`;
-    const url = URL.createObjectURL(new Blob([code], {type: "text/javascript"}));
-    return Array.from({length: Math.min(4, navigator.hardwareConcurrency || 2)}, () => {
-      const worker = Object.assign(new Worker(url), {jobs: new Map()});
-      worker.onmessage = ({data: {id, out, error}}) => {
-        const {resolve, reject} = worker.jobs.get(id);
-        worker.jobs.delete(id);
-        error ? reject(new Error(error)) : resolve(out);
-      };
-      return worker;
-    });
-  } catch { return []; }
-})();
-let lzwJobs = 0;
-class LZWDecoder extends GeoTIFF.BaseDecoder {
-  decodeBlock(buffer) {
-    if (!lzwWorkers.length) return decodeLZW(buffer);
-    const worker = lzwWorkers.reduce((least, worker) => worker.jobs.size < least.jobs.size ? worker : least);
-    const id = ++lzwJobs;
-    return new Promise((resolve, reject) => {
-      worker.jobs.set(id, {resolve, reject});
-      worker.postMessage({id, buffer});
-    });
-  }
-}
-GeoTIFF.addDecoder(5, async () => LZWDecoder);
+// ---- core/pyramid.js ----
+// reading stored pyramid levels: TIFF tiles decoded once and kept, and the screen tiles and region reads every reader serves from its levels
 
-// Aperio SVS tiles are JPEG 2000 codestreams (33003 YCbCr, 33005 RGB); OpenJPEG returns them as interleaved RGB, upsampling chroma itself
-let jpeg2000 = null;
-class JPEG2000Decoder extends GeoTIFF.BaseDecoder {
-  async decodeBlock(buffer) {
-    jpeg2000 ??= fetch("https://cdn.jsdelivr.net/npm/@cornerstonejs/codec-openjpeg@1.3.6/dist/openjpegwasm_decode.wasm", {integrity: "sha384-vnERhjKq0JjqCuNAa/LFmVQcF6vG6mYNF49WJQCnRMAV/t9yMtqThwjxHTJ6uE4D"})
-      .then(response => response.arrayBuffer())
-      .then(wasmBinary => OpenJPEGWASM({wasmBinary, print: () => {}, printErr: () => {}}))
-      .then(codec => new codec.J2KDecoder());
-    const decoder = await jpeg2000;
-    const codestream = new Uint8Array(buffer);
-    decoder.getEncodedBuffer(codestream.length).set(codestream);
-    decoder.decode();
-    return decoder.getDecodedBuffer().slice().buffer;
-  }
-}
-for (const compression of [33003, 33005]) GeoTIFF.addDecoder(compression, async () => JPEG2000Decoder);
-
-const TIFF_TILE = 512;  // screen tiles, px per side
+const TIFF_TILE = 512;
 const OVERVIEW_BYTES = 64e6;  // stored levels up to this size (RGB) are decoded whole, once, for zoomed-out tiles
-// tile sources are told apart by a number in their tiles' cache keys
+// tile sources are told apart by a number in their tiles' cache keys, and stored levels by one in their decoded tiles'
 let sourceCount = 0;
 const nextSourceId = () => ++sourceCount;
 
@@ -1418,17 +1347,47 @@ const tileRGBA = (rgb, width, height) => {
 const DECODED_TILES = 48;  // ~0.8 MB each for 512 px RGB
 const decodedTiles = new Map();
 let imageCount = 0;
+const nextImageId = () => ++imageCount;
+// white, in the colour space the tiles decode to (YCbCr JPEGs are converted after); further samples (alpha) opaque
+function blankTile(image) {
+  const samples = image.getSamplesPerPixel(), directory = image.fileDirectory;
+  const ycbcr = directory.getValue("PhotometricInterpretation") === 6 && directory.getValue("Compression") === 7;
+  const tile = new Uint8Array(image.getTileWidth() * image.getTileHeight() * samples).fill(255);
+  if (ycbcr) for (let i = 0; i < tile.length; i += samples) tile[i + 1] = tile[i + 2] = 128;
+  return tile;
+}
 function decodedTile(image, tx, ty, decoder) {
-  const key = `${image.key ??= ++imageCount}/${tx}/${ty}`;
+  const key = `${image.key ??= nextImageId()}/${tx}/${ty}`;
   let tile = decodedTiles.get(key);
   decodedTiles.delete(key);
+  // a tile left out of the file (byte count 0), as Philips writes where nothing was scanned, is blank
+  const counts = image.isTiled && image.fileDirectory.getValue("TileByteCounts");
+  if (counts && Number(counts[ty * Math.ceil(image.getWidth() / image.getTileWidth()) + tx]) === 0)
+    tile ??= Promise.resolve(blankTile(image));
   tile ??= image.getTileOrStrip(tx, ty, 0, decoder).then(({data}) => new Uint8Array(data));
   tile.catch(() => decodedTiles.delete(key));
   decodedTiles.set(key, tile);
   if (decodedTiles.size > DECODED_TILES) decodedTiles.delete(decodedTiles.keys().next().value);
   return tile;
 }
+// geotiff.js's JPEG decoder returns the components as stored. Aperio's RGB-tagged JPEGs are stored as RGB, but JPEGs tagged YCbCr
+// (photometric 6), as other scanners and converters write them, are converted here as JPEG defines it, or they turn red
+function fromYCbCr(rgba) {
+  for (let i = 0; i < rgba.length; i += 4) {
+    const [y, cb, cr] = [rgba[i], rgba[i + 1] - 128, rgba[i + 2] - 128];
+    rgba[i] = y + 1.402 * cr;
+    rgba[i + 1] = y - 0.344136 * cb - 0.714136 * cr;
+    rgba[i + 2] = y + 1.772 * cb;
+  }
+  return rgba;
+}
 async function readRGBA(image, left, top, right, bottom) {
+  const pixels = await readStoredRGBA(image, left, top, right, bottom);
+  const directory = image.fileDirectory;
+  if (directory.getValue("PhotometricInterpretation") === 6 && directory.getValue("Compression") === 7) fromYCbCr(pixels.data);
+  return pixels;
+}
+async function readStoredRGBA(image, left, top, right, bottom) {
   const directory = image.fileDirectory;
   const samples = image.getSamplesPerPixel();
   const bytes = [...Array(samples).keys()].every(sample => image.getBitsPerSample(sample) === 8 && image.getSampleFormat(sample) === 1);
@@ -1464,11 +1423,11 @@ async function readRGBA(image, left, top, right, bottom) {
 // zoomed-out tiles each need many stored tiles of a small level; re-reading and decoding them per screen tile stalls WebKit.
 // Such a level is decoded once into a bitmap instead, kept for the last two slides shown (side-by-side compare)
 const overviewBitmaps = [];
-function overviewBitmap(image) {
+function overviewBitmap(image, readBitmap) {
   let entry = overviewBitmaps.find(entry => entry.image === image);
   if (!entry) {
     const [width, height] = [image.getWidth(), image.getHeight()];
-    entry = {image, bitmap: readRGBA(image, 0, 0, width, height).then(pixels => createImageBitmap(pixels))};
+    entry = {image, bitmap: readBitmap(image, 0, 0, width, height)};
     entry.bitmap.catch(() => overviewBitmaps.splice(overviewBitmaps.indexOf(entry), 1));
     overviewBitmaps.unshift(entry);
     overviewBitmaps.splice(2).forEach(({bitmap}) => bitmap.then(bitmap => bitmap.close(), () => {}));
@@ -1476,29 +1435,17 @@ function overviewBitmap(image) {
   return entry.bitmap;
 }
 
-async function openTIFF(file) {
-  const tiff = await GeoTIFF.fromBlob(file);
-  tiff.parser.eager = true;  // geotiff.js's lazy reads garble BigTIFF offset arrays
-  const full = await tiff.getImage(0);
-  const [width, height] = [full.getWidth(), full.getHeight()];
-  const images = [full];
-  for (const offset of full.fileDirectory.getValue("SubIFDs") ?? [])
-    images.push(new GeoTIFF.GeoTIFFImage(await tiff.parser.parseFileDirectoryAt(Number(offset)), tiff.littleEndian, tiff.cache, tiff.source));
-  for (let i = 1; i < await tiff.getImageCount(); i++) images.push(await tiff.getImage(i));
-  // geotiff.js expects per-sample SampleFormat/BitsPerSample arrays, but writers may store one value for all
-  for (const {fileDirectory} of images) {
-    const getValue = fileDirectory.getValue.bind(fileDirectory);
-    const samples = getValue("SamplesPerPixel") ?? 1;
-    fileDirectory.getValue = tag => {
-      const value = getValue(tag);
-      return ["SampleFormat", "BitsPerSample"].includes(tag) && value?.length < samples ? Array(samples).fill(value[0]) : value;
-    };
+// the screen tiles and region reads of a pyramid of stored levels ({image, downsample}, finest first), each from the finest level
+// no finer than it needs; readBitmap(image, left, top, right, bottom) returns that window of a stored level as a bitmap
+function pyramidSource(width, height, levels, readBitmap) {
+  // a smallest level that is still large (a slide stored without a pyramid, a VMS map) gets smaller copies for zoomed-out views
+  levels = [...levels];
+  const readStored = readBitmap;
+  readBitmap = (image, ...window) => image.read ? image.read(...window) : readStored(image, ...window);
+  while (Math.max(levels.at(-1).image.getWidth(), levels.at(-1).image.getHeight()) > REDUCED_ABOVE) {
+    const image = reducedLevel(levels.at(-1).image, 4, readBitmap);
+    levels.push({image, downsample: width / image.getWidth()});
   }
-  const levels = images
-    .filter(image => Math.abs(image.getHeight() - height * image.getWidth() / width) < 2)  // not label or macro images, whose shape is only close
-    .map(image => ({image, downsample: width / image.getWidth()}))
-    .sort((a, b) => a.downsample - b.downsample);
-
   const maxLevel = Math.ceil(Math.log2(Math.max(width, height)));
   const source = new OpenSeadragon.TileSource({width, height, tileSize: TIFF_TILE, tileOverlap: 0, minLevel: 0, maxLevel});
   const id = nextSourceId();
@@ -1518,10 +1465,13 @@ async function openTIFF(file) {
       if (image.getWidth() * image.getHeight() * 3 <= OVERVIEW_BYTES) {
         const canvas = new OffscreenCanvas(tileWidth, tileHeight), context = canvas.getContext("2d");
         context.imageSmoothingQuality = "high";
-        context.drawImage(await overviewBitmap(image), x0 / stored, y0 / stored, (x1 - x0) / stored, (y1 - y0) / stored, 0, 0, tileWidth, tileHeight);
+        // a stored level's size is rounded down: the slide's last fraction of a px is stretched from its last row and column
+        const [sx, sy] = [x0 / stored, y0 / stored];
+        const [sw, sh] = [Math.min((x1 - x0) / stored, image.getWidth() - sx), Math.min((y1 - y0) / stored, image.getHeight() - sy)];
+        context.drawImage(await overviewBitmap(image, readBitmap), sx, sy, sw, sh, 0, 0, tileWidth, tileHeight);
         return job.finish(canvas.transferToImageBitmap());
       }
-      const bitmap = await createImageBitmap(await readRGBA(image, left, top, right, bottom));
+      const bitmap = await readBitmap(image, left, top, right, bottom);
       if (right - left === tileWidth && bottom - top === tileHeight) return job.finish(bitmap);
       // between stored levels the read is scaled down on the canvas, which is faster than geotiff.js's resampling
       const canvas = new OffscreenCanvas(tileWidth, tileHeight), context = canvas.getContext("2d");
@@ -1541,10 +1491,305 @@ async function openTIFF(file) {
     const [left, top] = [Math.floor(x0 / stored), Math.floor(y0 / stored)];
     const right = Math.max(left + 1, Math.min(image.getWidth(), Math.ceil(x1 / stored)));
     const bottom = Math.max(top + 1, Math.min(image.getHeight(), Math.ceil(y1 / stored)));
-    const bitmap = await createImageBitmap(await readRGBA(image, left, top, right, bottom));
+    const bitmap = await readBitmap(image, left, top, right, bottom);
     context.drawImage(bitmap, (left * stored - x0) / scale, (top * stored - y0) / scale, (right - left) * stored / scale, (bottom - top) * stored / scale);
     bitmap.close();
   }
+  return {source, drawRegion};
+}
+
+// a stored level's window as a bitmap: a TIFF directory, or a level made of several pieces (Leica regions, stitched Ventana tiles)
+const tiffBitmap = async (image, ...window) => createImageBitmap(await readRGBA(image, ...window));
+const readLevel = (image, ...window) => image.read ? image.read(...window) : tiffBitmap(image, ...window);
+// a whole TIFF directory (a label or macro photo) as a PNG, for the slide info box
+async function imageBlob(image) {
+  const bitmap = await tiffBitmap(image, 0, 0, image.getWidth(), image.getHeight());
+  const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+  canvas.getContext("2d").drawImage(bitmap, 0, 0);
+  bitmap.close();
+  return canvas.convertToBlob({type: "image/png"});
+}
+const xmlDocument = text => {
+  const doc = new DOMParser().parseFromString(text, "application/xml");
+  return doc.querySelector("parsererror") ? null : doc;
+};
+const tiffText = (image, tag) => {
+  const value = image.fileDirectory.hasTag(tag) ? image.fileDirectory.getValue(tag) : null;
+  return (value == null ? "" : typeof value === "string" ? value : new TextDecoder().decode(Uint8Array.from(value))).replace(/\0+$/, "");
+};
+const childText = (node, selector) => node?.querySelector(selector)?.textContent.trim() || null;
+
+// a copy of a level `factor` times smaller, made once when first read, by reading the level a piece at a time: zoomed-out views of
+// slides whose smallest stored level is large use it, rather than reading most of that level for each screen tile
+const REDUCED_ABOVE = 4096;  // px, the longer side
+function reducedLevel(image, factor, readBitmap) {
+  const [width, height] = [Math.ceil(image.getWidth() / factor), Math.ceil(image.getHeight() / factor)];
+  const STEP = 512 * factor;
+  let whole = null;
+  const make = async () => {
+    const canvas = new OffscreenCanvas(width, height), context = canvas.getContext("2d");
+    context.imageSmoothingQuality = "high";
+    for (let y = 0; y < image.getHeight(); y += STEP)
+      for (let x = 0; x < image.getWidth(); x += STEP) {
+        const [x1, y1] = [Math.min(image.getWidth(), x + STEP), Math.min(image.getHeight(), y + STEP)];
+        const bitmap = await readBitmap(image, x, y, x1, y1);
+        context.drawImage(bitmap, x / factor, y / factor, (x1 - x) / factor, (y1 - y) / factor);
+        bitmap.close();
+      }
+    return canvas.transferToImageBitmap();
+  };
+  return {
+    getWidth: () => width, getHeight: () => height,
+    async read(left, top, right, bottom) {
+      whole ??= make();
+      whole.catch(() => { whole = null; });
+      const canvas = new OffscreenCanvas(right - left, bottom - top);
+      canvas.getContext("2d").drawImage(await whole, left, top, right - left, bottom - top, 0, 0, right - left, bottom - top);
+      return canvas.transferToImageBitmap();
+    },
+  };
+}
+// a level made of stored levels (TIFF directories, JPEGs) placed at whole px offsets on a blank (white) slide
+function compositeLevel(width, height, areas) {
+  return {
+    getWidth: () => width, getHeight: () => height,
+    async read(left, top, right, bottom) {
+      const canvas = new OffscreenCanvas(right - left, bottom - top), context = canvas.getContext("2d");
+      context.fillStyle = "white";
+      context.fillRect(0, 0, right - left, bottom - top);
+      await Promise.all(areas.map(async ({image, x, y}) => {
+        const [x0, y0] = [Math.max(left, x), Math.max(top, y)];
+        const [x1, y1] = [Math.min(right, x + image.getWidth()), Math.min(bottom, y + image.getHeight())];
+        if (x1 <= x0 || y1 <= y0) return;
+        const bitmap = await readLevel(image, x0 - x, y0 - y, x1 - x, y1 - y);
+        context.drawImage(bitmap, x0 - left, y0 - top);
+        bitmap.close();
+      }));
+      return canvas.transferToImageBitmap();
+    },
+  };
+}
+
+// Ventana (Roche) BIF: levels are directories described "level=N mag=M". Older iScan scanners store camera tiles that overlap,
+// joined as the level-0 XML says: each tile is placed at a whole number of average advances (tile size less the average overlap),
+
+// level-0 RGB of a window, as geotiff.js's readRasters gives it, for readers whose levels are not one TIFF directory
+const regionReader = drawRegion => ({
+  async readRasters({window: [left, top, right, bottom]}) {
+    const canvas = new OffscreenCanvas(right - left, bottom - top), context = canvas.getContext("2d", {willReadFrequently: true});
+    await drawRegion(context, left, top, right, bottom, right - left, bottom - top);
+    const rgba = context.getImageData(0, 0, right - left, bottom - top).data;
+    const rgb = new Uint8Array(rgba.length / 4 * 3);
+    for (let i = 0, j = 0; i < rgba.length; i += 4, j += 3) [rgb[j], rgb[j + 1], rgb[j + 2]] = [rgba[i], rgba[i + 1], rgba[i + 2]];
+    return rgb;
+  },
+});
+
+// ---- core/tiff-vendors.js ----
+// what scanners other than Aperio and OME writers put in their TIFFs: Philips, Leica and Ventana (Roche) each keep the pyramid's layout in XML.
+// Returns null for a TIFF none of them wrote. The layouts follow OpenSlide's readers
+async function vendorTIFF(images) {
+  const full = images[0], description = tiffText(full, "ImageDescription");
+  if (/<DataObject[^>]*ObjectType="DPUfsImport"/.test(description)) return philipsTIFF(images, xmlDocument(description));
+  if (description.includes("leica-microsystems.com/scn")) return leicaTIFF(images, xmlDocument(description));
+  const xmp = tiffText(full, "XMP");
+  if (xmp.includes("iScan")) return ventanaTIFF(images, xmlDocument(xmp.slice(xmp.indexOf("<"))));
+  return null;
+}
+
+// Philips: tiled directories are the levels, each padded to whole tiles; their true scale comes from the XML's pixel spacings.
+// Tiles never scanned are left out of the file (byte count 0)
+async function philipsTIFF(images, xml) {
+  const attribute = (node, name) => [...(node?.children ?? [])].find(child => child.tagName === "Attribute" && child.getAttribute("Name") === name);
+  const scanned = [...(attribute(xml?.documentElement, "PIM_DP_SCANNED_IMAGES")?.querySelectorAll(":scope > Array > DataObject") ?? [])];
+  const wsi = scanned.find(image => attribute(image, "PIM_DP_IMAGE_TYPE")?.textContent.trim() === "WSI");
+  const spacings = [...(attribute(wsi, "PIIM_PIXEL_DATA_REPRESENTATION_SEQUENCE")?.querySelectorAll(":scope > Array > DataObject") ?? [])]
+    .map(representation => attribute(representation, "DICOM_PIXEL_SPACING")?.textContent.match(/[\d.eE+-]+/g)?.map(Number) ?? []);
+  const tiled = images.filter(image => image.isTiled);
+  if (!tiled.length || spacings.length !== tiled.length || spacings.some(spacing => !(spacing[0] > 0))) return null;
+  const levels = tiled.map((image, i) => ({image, downsample: i ? Math.round((spacings[i][0] / spacings[0][0] + spacings[i][1] / spacings[0][1]) / 2) : 1}));
+  const value = name => attribute(wsi, name)?.textContent.replace(/"/g, " ").trim() || attribute(xml.documentElement, name)?.textContent.replace(/"/g, " ").trim() || null;
+  const associated = [];
+  for (const [name, type] of [["label", "LABELIMAGE"], ["macro", "MACROIMAGE"]]) {
+    const data = attribute(scanned.find(image => attribute(image, "PIM_DP_IMAGE_TYPE")?.textContent.trim() === type), "PIM_DP_IMAGE_DATA")?.textContent.trim();
+    const directory = images.find(image => !image.isTiled && tiffText(image, "ImageDescription").startsWith(name === "label" ? "Label" : "Macro"));
+    if (data) associated.push([name, new Blob([Uint8Array.from(atob(data), c => c.charCodeAt(0))], {type: "image/jpeg"})]);
+    else if (directory) associated.push([name, await imageBlob(directory)]);
+  }
+  const datetime = value("DICOM_ACQUISITION_DATETIME")?.match(/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)/);
+  return {
+    format: "Philips TIFF", levels, mpp: (Number(value("DICOM_PIXEL_SPACING")?.split(/\s+/)[1]) || spacings[0][1]) * 1e3, associated,  // DICOM spacing is rows, then columns
+    scanner: [value("DICOM_MANUFACTURER"), value("DICOM_MANUFACTURERS_MODEL_NAME")].filter(Boolean).join(" "),
+    scanned: datetime && `${datetime[1]}-${datetime[2]}-${datetime[3]} ${datetime[4]}:${datetime[5]}:${datetime[6]}`,
+    software: value("DICOM_SOFTWARE_VERSIONS"),
+  };
+}
+
+// Leica SCN: the slide is the whole glass (the collection, in nm), with each scanned region a TIFF pyramid placed on it.
+// Regions of one level are drawn onto it at their offsets; the rest is blank
+async function leicaTIFF(images, xml) {
+  const collection = xml?.querySelector("scn > collection");
+  if (!collection) return null;
+  const [across, down] = [Number(collection.getAttribute("sizeX")), Number(collection.getAttribute("sizeY"))];
+  const scans = [...collection.querySelectorAll(":scope > image")].map(node => {
+    const view = node.querySelector(":scope > view"), number = name => Number(view?.getAttribute(name));
+    const dimensions = [...node.querySelectorAll(":scope > pixels > dimension")]
+      .filter(dimension => (dimension.getAttribute("z") ?? "0") === "0")
+      .map(dimension => ({image: images[Number(dimension.getAttribute("ifd"))], width: Number(dimension.getAttribute("sizeX"))}))
+      .sort((a, b) => b.width - a.width);
+    const [x, y, width, height] = [number("offsetX"), number("offsetY"), number("sizeX"), number("sizeY")];
+    return {
+      node, x, y, width, dimensions, macro: x === 0 && y === 0 && width === across && height === down,
+      brightfield: childText(node, "illuminationSource") === "brightfield",
+    };
+  });
+  const main = scans.filter(scan => !scan.macro && scan.brightfield && scan.dimensions.every(dimension => dimension.image));
+  if (!main.length || main.some(scan => scan.dimensions.length !== main[0].dimensions.length)) return null;
+  const levels = main[0].dimensions.map((_, i) => {
+    const nmPerPixel = Math.min(...main.map(scan => scan.width / scan.dimensions[i].width));
+    const areas = main.map(scan => ({image: scan.dimensions[i].image, x: Math.trunc(scan.x / nmPerPixel), y: Math.trunc(scan.y / nmPerPixel)}));
+    return {nmPerPixel, image: compositeLevel(Math.ceil(across / nmPerPixel), Math.ceil(down / nmPerPixel), areas)};
+  });
+  levels.forEach(level => level.downsample = level.nmPerPixel / levels[0].nmPerPixel);
+  const macro = scans.find(scan => scan.macro && scan.brightfield)?.dimensions[0]?.image;
+  const first = main[0].dimensions[0].image.fileDirectory;
+  const [numerator, denominator] = first.hasTag("XResolution") ? first.getValue("XResolution") : [0, 1];
+  const unit = first.hasTag("ResolutionUnit") ? first.getValue("ResolutionUnit") : 2;
+  const resolution = numerator / denominator;
+  return {
+    format: "Leica SCN", levels, associated: macro ? [["macro", await imageBlob(macro)]] : [],
+    mpp: resolution > 1 && unit > 1 ? (unit === 3 ? 1e4 : 25400) / resolution : levels[0].nmPerPixel / 1e3,
+    objective: Number(childText(main[0].node, "objective")) || null,
+    scanner: ["Leica", main[0].node.querySelector("device")?.getAttribute("model")].filter(Boolean).join(" "),
+    scanned: childText(main[0].node, "creationDate"),
+  };
+}
+
+async function ventanaTIFF(images, xml) {
+  const iscan = xml?.querySelector("iScan");
+  if (!iscan) return null;
+  const stored = images.map(image => ({image, fields: Object.fromEntries(tiffText(image, "ImageDescription").split(" ").map(pair => pair.split("=")))}))
+    .filter(({image, fields}) => image.isTiled && fields.level !== undefined && Number(fields.mag) > 0)
+    .sort((a, b) => Number(a.fields.level) - Number(b.fields.level));
+  if (!stored.length) return null;
+  const magnification = Number(stored[0].fields.mag);
+  let levels = stored.map(({image, fields}) => ({image, downsample: magnification / Number(fields.mag)}));
+  const stitching = ventanaStitching(levels[0].image);
+  if (stitching) levels = levels.map(({image, downsample}) => ({downsample, image: stitchedLevel(image, downsample, stitching)}));
+  const associated = [];
+  for (const image of images) {
+    const description = tiffText(image, "ImageDescription");
+    if (/^Label[ _]Image/.test(description)) associated.push(["macro", await imageBlob(image)]);
+    else if (description.startsWith("Thumbnail")) associated.push(["thumbnail", await imageBlob(image)]);
+  }
+  return {
+    format: "Ventana BIF", levels, associated, mpp: Number(iscan.getAttribute("ScanRes")) || null,
+    objective: Number(iscan.getAttribute("Magnification")) || null, scanner: iscan.getAttribute("ScannerModel"),
+  };
+}
+function ventanaStitching(image) {
+  const xml = xmlDocument(tiffText(image, "XMP").replace(/^[^<]*/, ""));
+  const infos = [...(xml?.querySelectorAll("EncodeInfo > SlideStitchInfo > ImageInfo") ?? [])];
+  const origins = [...(xml?.querySelectorAll("EncodeInfo > AoiOrigin > *") ?? [])];
+  if (!infos.length || infos.length !== origins.length) return null;
+  const [tileWidth, tileHeight] = [image.getTileWidth(), image.getTileHeight()];
+  const number = (node, name) => Number(node.getAttribute(name));
+  const areas = [], totals = {x: 0, xWeight: 0, y: 0, yWeight: 0};
+  let [overlapping, unknown] = [false, false];
+  infos.forEach((info, i) => {
+    if (!number(info, "AOIScanned")) return;
+    const area = {
+      startColumn: number(origins[i], "OriginX") / tileWidth, startRow: number(origins[i], "OriginY") / tileHeight,
+      across: number(info, "NumCols"), down: number(info, "NumRows"), x: Math.trunc(number(info, "Pos-X")), y: Math.trunc(number(info, "Pos-Y")),
+    };
+    areas.push(area);
+    for (const joint of info.querySelectorAll("TileJointInfo")) {
+      const [x, y, confidence] = [-number(joint, "OverlapX"), -number(joint, "OverlapY"), number(joint, "Confidence")];
+      overlapping ||= x !== 0 || y !== 0;
+      unknown ||= !["RIGHT", "UP"].includes(joint.getAttribute("Direction"));
+      if (joint.getAttribute("Direction") === "UP") { totals.y += confidence * y; totals.yWeight += confidence; }
+      else { totals.x += confidence * x; totals.xWeight += confidence; }
+    }
+  });
+  // nothing to join: a single area of abutting tiles reads as stored, as do DP 200 slides, whose joints run LEFT and are stitched already
+  if (unknown || !overlapping && areas.length === 1) return null;
+  const advanceX = tileWidth + (totals.xWeight ? totals.x / totals.xWeight : 0);
+  const advanceY = tileHeight + (totals.yWeight ? totals.y / totals.yWeight : 0);
+  // Pos-Y is from the area's bottom to below every area
+  const heights = areas.map(area => Math.trunc((area.down - 1) * advanceY + tileHeight));
+  const top = Math.max(...areas.map((area, i) => area.y + heights[i]));
+  areas.forEach((area, i) => area.y = top - area.y - heights[i]);
+  return {areas, advanceX, advanceY, tileWidth, tileHeight};
+}
+function stitchedLevel(image, downsample, {areas, advanceX, advanceY, tileWidth, tileHeight}) {
+  const [subWidth, subHeight] = [tileWidth / downsample, tileHeight / downsample];
+  const place = (area, column, row) => [(area.x + (column - area.startColumn) * advanceX) / downsample, (area.y + (row - area.startRow) * advanceY) / downsample];
+  let [width, height] = [0, 0];
+  for (const area of areas) {
+    const [x, y] = place(area, area.startColumn + area.across - 1, area.startRow + area.down - 1);
+    [width, height] = [Math.max(width, Math.ceil(x + subWidth)), Math.max(height, Math.ceil(y + subHeight))];
+  }
+  return {
+    getWidth: () => width, getHeight: () => height,
+    async read(left, top, right, bottom) {
+      const canvas = new OffscreenCanvas(right - left, bottom - top), context = canvas.getContext("2d");
+      context.fillStyle = "white";
+      context.fillRect(0, 0, right - left, bottom - top);
+      context.imageSmoothingQuality = "high";
+      const pieces = [];
+      for (const area of areas) {
+        const columns = [Math.floor((left * downsample - area.x) / advanceX) - 1, Math.ceil((right * downsample - area.x) / advanceX) + 1].map(c => Math.min(area.across, Math.max(0, c)) + area.startColumn);
+        const rows = [Math.floor((top * downsample - area.y) / advanceY) - 1, Math.ceil((bottom * downsample - area.y) / advanceY) + 1].map(r => Math.min(area.down, Math.max(0, r)) + area.startRow);
+        for (let row = rows[0]; row < rows[1]; row++)
+          for (let column = columns[0]; column < columns[1]; column++) {
+            const [x, y] = place(area, column, row);
+            if (x >= right || y >= bottom || x + subWidth <= left || y + subHeight <= top) continue;
+            // the camera tile's part of a stored tile
+            const [sx, sy] = [Math.floor(column / downsample) * tileWidth + column % downsample * subWidth, Math.floor(row / downsample) * tileHeight + row % downsample * subHeight];
+            const [sx1, sy1] = [Math.min(image.getWidth(), Math.ceil(sx + subWidth)), Math.min(image.getHeight(), Math.ceil(sy + subHeight))];
+            if (sx1 <= sx || sy1 <= sy) continue;
+            pieces.push(tiffBitmap(image, Math.floor(sx), Math.floor(sy), sx1, sy1).then(bitmap => ({bitmap, x: x - left, y: y - top})));
+          }
+      }
+      for (const {bitmap, x, y} of await Promise.all(pieces)) {  // in scan order, so later tiles cover the overlaps of earlier ones
+        context.drawImage(bitmap, x, y);
+        bitmap.close();
+      }
+      return canvas.transferToImageBitmap();
+    },
+  };
+}
+
+// ---- core/tiff.js ----
+// a TIFF on this computer, read in place: each screen tile is decoded from the finest stored level no finer than it needs.
+// Reduced levels come from OME-TIFF SubIFDs or from further images of the same shape; without them, zoomed-out views are slow
+
+async function openTIFF(file) {
+  const tiff = await GeoTIFF.fromBlob(file);
+  tiff.parser.eager = true;  // geotiff.js's lazy reads garble BigTIFF offset arrays
+  const full = await tiff.getImage(0);
+  let [width, height] = [full.getWidth(), full.getHeight()];
+  const images = [full];
+  for (const offset of full.fileDirectory.getValue("SubIFDs") ?? [])
+    images.push(new GeoTIFF.GeoTIFFImage(await tiff.parser.parseFileDirectoryAt(Number(offset)), tiff.littleEndian, tiff.cache, tiff.source));
+  for (let i = 1; i < await tiff.getImageCount(); i++) images.push(await tiff.getImage(i));
+  // geotiff.js expects per-sample SampleFormat/BitsPerSample arrays, but writers may store one value for all
+  for (const {fileDirectory} of images) {
+    const getValue = fileDirectory.getValue.bind(fileDirectory);
+    const samples = getValue("SamplesPerPixel") ?? 1;
+    fileDirectory.getValue = tag => {
+      const value = getValue(tag);
+      return ["SampleFormat", "BitsPerSample"].includes(tag) && value?.length < samples ? Array(samples).fill(value[0]) : value;
+    };
+  }
+  const vendor = await vendorTIFF(images);
+  if (vendor) [width, height] = [vendor.levels[0].image.getWidth(), vendor.levels[0].image.getHeight()];
+  const levels = vendor?.levels ?? images
+    .filter(image => Math.abs(image.getHeight() - height * image.getWidth() / width) < 2)  // not label or macro images, whose shape is only close
+    .map(image => ({image, downsample: width / image.getWidth()}))
+    .sort((a, b) => a.downsample - b.downsample);
+
+  const {source, drawRegion} = pyramidSource(width, height, levels, readLevel);
 
   // microns per px from the TIFF resolution tags (unit 2 = inch, 3 = cm), for the magnification readout,
   // and as OpenSlide reads it (a float32 resolution) for nucleus detection, so blocks are resampled as predict_roi.py does
@@ -1563,6 +1808,20 @@ async function openTIFF(file) {
   const ome = description.includes("<OME") ? new DOMParser().parseFromString(description, "application/xml") : null;
   const omeValue = (element, attribute) => ome?.querySelector(element)?.getAttribute(attribute);
   const tag = name => directory.hasTag(name) ? String(directory.getValue(name)).replace(/\0/g, "").trim() || null : null;
+  // the label, macro and thumbnail photos an Aperio SVS keeps as further directories, named as OpenSlide names them
+  const associated = vendor?.associated ?? [];
+  if (aperio) for (const [i, image] of images.entries()) {
+    const name = i === 1 && !image.isTiled ? "thumbnail" : tiffText(image, "ImageDescription").match(/\n(label|macro) /)?.[1];
+    if (name) associated.push([name, await imageBlob(image)]);
+  }
+  if (vendor) {
+    const stored = images.find(image => image.isTiled) ?? full;
+    const metadata = metadataRows({
+      ...vendor, format: [vendor.format, TIFF_COMPRESSIONS[stored.fileDirectory.getValue("Compression")]].filter(Boolean).join(", "),
+      width, height, levels: levels.length, bytes: file.size,
+    });
+    return {width, height, mpp: vendor.mpp, metadata, associated, drawRegion, source, inferenceMpp: vendor.mpp, image: levels[0].image.read ? regionReader(drawRegion) : levels[0].image};
+  }
   const metadata = metadataRows({
     format: [aperio ? "Aperio SVS" : ome ? "OME-TIFF" : "TIFF", TIFF_COMPRESSIONS[directory.getValue("Compression")]].filter(Boolean).join(", "),
     width, height, mpp: aperioMpp ?? mpp, levels: levels.length, bytes: file.size,
@@ -1572,7 +1831,188 @@ async function openTIFF(file) {
     original: aperio?.Filename ?? omeValue("UUID", "FileName"),
     software: tag("Software") ?? (aperio && description.split(/\r?\n/)[0].trim()),
   });
-  return {width, height, mpp: aperioMpp ?? mpp, metadata, inferenceMpp: aperioMpp ?? inferenceMpp, image: full, drawRegion, source};
+  return {width, height, mpp: aperioMpp ?? mpp, metadata, associated, inferenceMpp: aperioMpp ?? inferenceMpp, image: full, drawRegion, source};
+}
+
+// ---- core/ndpi.js ----
+// a Hamamatsu NDPI slide is a classic TIFF whose offsets reach past 4 GB: each directory's next offset is 8 bytes, and after it come the
+// high 4 bytes of every entry's value or offset. Each level is one JPEG strip with restart markers, the scanner's MCU starts tag saying
+// where each restart interval begins. A block of whole intervals is read as a JPEG of its own: the strip's header with the block's size,
+// then the intervals' data rejoined with renumbered restart markers. The layout follows OpenSlide's hamamatsu reader
+const NDPI_BLOCK = 512;  // px a decoded block of restart intervals spans, at least
+const DECODED_BLOCKS = 64;  // ~1 MB each
+const decodedBlocks = new Map();
+const NDPI_TYPE_SIZES = {1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 6: 1, 7: 1, 8: 2, 9: 4, 10: 8, 11: 4, 12: 8, 16: 8};
+async function readNDPIDirectories(file) {
+  const read = async (offset, length) => new DataView(await file.slice(offset, offset + length).arrayBuffer());
+  const header = await read(0, 16);
+  const little = header.getUint16(0) === 0x4949;
+  if (header.getUint16(2, little) !== 42) return null;
+  const u64 = (view, at) => view.getUint32(at, little) + view.getUint32(at + 4, little) * 2 ** 32;
+  const directories = [];
+  for (let offset = u64(header, 4), seen = new Set(); offset && !seen.has(offset) && directories.length < 256; ) {
+    seen.add(offset);
+    const count = (await read(offset, 2)).getUint16(0, little);
+    const view = await read(offset + 2, count * 16 + 8);
+    const tags = new Map();
+    await Promise.all(Array.from({length: count}, async (_, i) => {
+      const [tag, type, n] = [view.getUint16(i * 12, little), view.getUint16(i * 12 + 2, little), view.getUint32(i * 12 + 4, little)];
+      const size = NDPI_TYPE_SIZES[type];
+      if (!size) return;
+      const high = view.getUint32(count * 12 + 8 + i * 4, little);
+      const inline = size * n <= 4 && type !== 2;
+      if (inline && high && (type === 4 || type === 9)) return tags.set(tag, [view.getUint32(i * 12 + 8, little) + high * 2 ** 32]);
+      const values = inline ? new DataView(view.buffer, i * 12 + 8, 4) : await read(view.getUint32(i * 12 + 8, little) + high * 2 ** 32, size * n);
+      if (type === 2) return tags.set(tag, new TextDecoder().decode(new Uint8Array(values.buffer, values.byteOffset, n)).replace(/\0[^]*$/, "").trim());
+      const value = j => ({
+        1: () => values.getUint8(j), 3: () => values.getUint16(j * 2, little), 4: () => values.getUint32(j * 4, little),
+        5: () => values.getUint32(j * 8, little) / values.getUint32(j * 8 + 4, little), 6: () => values.getInt8(j), 7: () => values.getUint8(j),
+        8: () => values.getInt16(j * 2, little), 9: () => values.getInt32(j * 4, little), 10: () => values.getInt32(j * 8, little) / values.getInt32(j * 8 + 4, little),
+        11: () => values.getFloat32(j * 4, little), 12: () => values.getFloat64(j * 8, little), 16: () => Number(values.getBigUint64(j * 8, little)),
+      })[type]();
+      tags.set(tag, Array.from({length: n}, (_, j) => value(j)));
+    }));
+    directories.push(tags);
+    offset = u64(view, count * 12);
+  }
+  return directories;
+}
+
+// a level's JPEG header and how its restart intervals tile it
+async function ndpiLevel(file, tags) {
+  const [start, length] = [tags.get(273)[0], tags.get(279)[0]];
+  // the scanner's MCU starts, relative to the strip
+  const [low, high] = [tags.get(65426), tags.get(65432)];
+  const starts = low?.map((value, i) => value + (high?.length === low.length ? high[i] * 2 ** 32 : 0));
+  return jpegLevel(file, start, length, tags.get(256)[0], tags.get(257)[0], starts);
+}
+// a JPEG with restart markers (an NDPI level, a Hamamatsu VMS image) as a level read in blocks of whole intervals; its size is the JPEG's
+// unless given. The intervals start where `starts` says if the restart markers they follow are there, else where a scan finds markers
+async function jpegLevel(file, start, length, givenWidth, givenHeight, givenStarts) {
+  const bytes = new Uint8Array(await file.slice(start, start + Math.min(length, 1 << 20)).arrayBuffer());
+  let [pos, sof, interval, headerLength, mcuWidth, mcuHeight, jpegWidth, jpegHeight] = [2, -1, 0, 0, 8, 8, 0, 0];
+  while (pos + 4 <= bytes.length && !headerLength) {
+    if (bytes[pos] !== 0xff) throw new Error("not a JPEG");
+    const marker = bytes[pos + 1], segment = bytes[pos + 2] << 8 | bytes[pos + 3];
+    if (marker === 0xff) { pos++; continue; }
+    if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
+      sof = marker === 0xc0 || marker === 0xc1 ? pos : -2;  // only baseline and extended JPEGs are cut into intervals here
+      [jpegHeight, jpegWidth] = [bytes[pos + 5] << 8 | bytes[pos + 6], bytes[pos + 7] << 8 | bytes[pos + 8]];
+      const components = bytes[pos + 9];
+      if (components > 1) for (let c = 0; c < components; c++) {
+        mcuWidth = Math.max(mcuWidth, 8 * (bytes[pos + 11 + c * 3] >> 4));
+        mcuHeight = Math.max(mcuHeight, 8 * (bytes[pos + 11 + c * 3] & 15));
+      }
+    }
+    if (marker === 0xdd) interval = bytes[pos + 4] << 8 | bytes[pos + 5];
+    if (marker === 0xda) headerLength = pos + 2 + segment;
+    pos += 2 + segment;
+  }
+  if (!headerLength) throw new Error("JPEG has no header");
+  const [width, height] = [givenWidth ?? jpegWidth, givenHeight ?? jpegHeight];
+  const level = {file, start, length, width, height, key: `ndpi${nextImageId()}`, getWidth: () => level.width, getHeight: () => level.height};
+  level.read = (...window) => readNDPI(level, ...window);
+  const across = Math.ceil(width / mcuWidth) / interval, down = Math.ceil(height / mcuHeight);
+  if (!interval || sof < 0 || !Number.isInteger(across) || across * down < 2) {
+    // one block, the whole strip. As in OpenSlide, the JPEG's size wins when the TIFF's disagrees, as it may at high downsamples
+    if (jpegWidth && jpegHeight) [level.width, level.height] = [jpegWidth, jpegHeight];
+    return Object.assign(level, {tileWidth: level.width, tileHeight: level.height, across: 1, down: 1, blockColumns: 1, blockRows: 1});
+  }
+  Object.assign(level, {header: bytes.slice(0, headerLength), sof, tileWidth: mcuWidth * interval, tileHeight: mcuHeight, across, down});
+  level.blockColumns = Math.ceil(NDPI_BLOCK / level.tileWidth);
+  level.blockRows = Math.ceil(NDPI_BLOCK / level.tileHeight);
+  let starts = givenStarts?.length === across * down ? givenStarts : null;
+  if (starts) {
+    const checks = [...new Set([1, starts.length >> 1, starts.length - 1])];
+    const markers = await Promise.all(checks.map(i => file.slice(start + starts[i] - 2, start + starts[i]).arrayBuffer().then(buffer => new Uint8Array(buffer))));
+    if (markers.some(([ff, rst]) => ff !== 0xff || rst < 0xd0 || rst > 0xd7)) starts = null;
+  }
+  if (starts) starts[0] = headerLength;  // the first interval starts where the header ends
+  level.starts = starts ?? await scanRestartMarkers(file, start, length, headerLength, across * down);
+  return level;
+}
+async function scanRestartMarkers(file, start, length, headerLength, count) {
+  const starts = [headerLength];
+  const CHUNK = 1 << 24;
+  let previous = 0;
+  for (let offset = headerLength; offset < length && starts.length < count; offset += CHUNK) {
+    const bytes = new Uint8Array(await file.slice(start + offset, start + Math.min(length, offset + CHUNK)).arrayBuffer());
+    if (previous === 0xff && bytes[0] >= 0xd0 && bytes[0] <= 0xd7) starts.push(offset + 1);
+    for (let i = bytes.indexOf(0xff); i >= 0 && i + 1 < bytes.length; i = bytes.indexOf(0xff, i + 1))
+      if (bytes[i + 1] >= 0xd0 && bytes[i + 1] <= 0xd7) starts.push(offset + i + 2);
+    previous = bytes[bytes.length - 1];
+  }
+  if (starts.length < count) throw new Error("JPEG has fewer restart markers than its size needs");
+  return starts.slice(0, count);
+}
+
+// block (bx, by) of a level, a JPEG of its own decoded once; the last ones decoded are kept, as neighbouring screen tiles share them
+function ndpiBlock(level, bx, by) {
+  const key = `${level.key}/${bx}/${by}`;
+  let block = decodedBlocks.get(key);
+  decodedBlocks.delete(key);
+  block ??= (() => {
+    const {file, start, length, header, sof, starts, tileWidth, tileHeight, across, down, blockColumns, blockRows} = level;
+    if (!header) return createImageBitmap(file.slice(start, start + length, "image/jpeg"), {colorSpaceConversion: "none"});
+    const [c0, r0] = [bx * blockColumns, by * blockRows];
+    const [c1, r1] = [Math.min(across, c0 + blockColumns), Math.min(down, r0 + blockRows)];
+    const [width, height] = [Math.min(level.width, c1 * tileWidth) - c0 * tileWidth, Math.min(level.height, r1 * tileHeight) - r0 * tileHeight];
+    const head = header.slice();
+    head.set([height >> 8, height & 255, width >> 8, width & 255], sof + 5);
+    const parts = [head];
+    for (let r = r0, n = 0; r < r1; r++)
+      for (let c = c0; c < c1; c++, n++) {
+        const i = r * across + c;
+        if (n) parts.push(new Uint8Array([0xff, 0xd0 + (n - 1) % 8]));
+        parts.push(file.slice(start + starts[i], start + (i + 1 < starts.length ? starts[i + 1] - 2 : length)));
+      }
+    parts.push(new Uint8Array([0xff, 0xd9]));
+    return createImageBitmap(new Blob(parts, {type: "image/jpeg"}), {colorSpaceConversion: "none"});
+  })();
+  block.catch(() => decodedBlocks.delete(key));
+  decodedBlocks.set(key, block);
+  if (decodedBlocks.size > DECODED_BLOCKS) decodedBlocks.delete(decodedBlocks.keys().next().value);
+  return block;
+}
+// a level's pixels in [left, right) x [top, bottom), pieced together from the blocks they fall in
+async function readNDPI(level, left, top, right, bottom) {
+  const [blockWidth, blockHeight] = [level.tileWidth * level.blockColumns, level.tileHeight * level.blockRows];
+  const canvas = new OffscreenCanvas(right - left, bottom - top), context = canvas.getContext("2d");
+  const reads = [];
+  for (let by = Math.floor(top / blockHeight); by * blockHeight < bottom; by++)
+    for (let bx = Math.floor(left / blockWidth); bx * blockWidth < right; bx++)
+      reads.push(ndpiBlock(level, bx, by).then(bitmap => context.drawImage(bitmap, bx * blockWidth - left, by * blockHeight - top)));
+  await Promise.all(reads);
+  return canvas.transferToImageBitmap();
+}
+
+async function openNDPI(file) {
+  const directories = await readNDPIDirectories(file);
+  if (!directories?.[0]?.has(65420)) return openTIFF(file);  // named .ndpi, but a plain TIFF
+  // pyramid levels have a source lens (objective) above 0; other focal planes and the slide's macro (-1) and map (-2) photos are left out
+  const lens = tags => tags.get(65421)?.[0] ?? 0;
+  const pyramid = directories.filter(tags => lens(tags) > 0 && (tags.get(65424)?.[0] ?? 0) === 0);
+  if (!pyramid.length) throw new Error("NDPI file has no pyramid levels");
+  const stored = (await Promise.all(pyramid.map(tags => ndpiLevel(file, tags)))).sort((a, b) => b.width - a.width);
+  const [width, height] = [stored[0].width, stored[0].height];
+  const levels = stored
+    .filter(image => Math.abs(image.height - height * image.width / width) < 2)
+    .map(image => ({image, downsample: width / image.width}));
+  const {source, drawRegion} = pyramidSource(width, height, levels, readNDPI);
+
+  const tags = pyramid.find(tags => tags.get(256)[0] === width) ?? pyramid[0];
+  const pxPerUnit = tags.get(282)?.[0] ?? 0, unit = tags.get(296)?.[0] ?? 2;
+  const hasMpp = pxPerUnit > 1 && unit > 1;
+  const mpp = hasMpp ? (unit === 3 ? 1e4 : 25400) / pxPerUnit : null;
+  const text = tag => typeof tags.get(tag) === "string" && tags.get(tag) || null;
+  const metadata = metadataRows({
+    format: "Hamamatsu NDPI, JPEG", width, height, mpp, levels: levels.length, bytes: file.size,
+    objective: lens(tags), scanner: [text(271), text(272)].filter(Boolean).join(" "), scanned: text(306), software: text(305),
+  });
+  const macro = directories.find(tags => lens(tags) === -1 && tags.has(273));
+  const associated = macro ? [["macro", file.slice(macro.get(273)[0], macro.get(273)[0] + macro.get(279)[0], "image/jpeg")]] : [];
+  // OpenSlide reads an NDPI's resolution as a double
+  return {width, height, mpp, metadata, associated, inferenceMpp: mpp, image: regionReader(drawRegion), drawRegion, source};
 }
 
 // ---- core/mrxs.js ----
@@ -1788,62 +2228,1197 @@ async function openMRXS(folder) {
   return {width, height, mpp, metadata, associated, inferenceMpp: mpp, image, drawRegion, background, source};
 }
 
+// ---- core/codecs.js ----
+// decoders geotiff.js lacks or gets wrong, for TIFF tiles and for the other readers; the WebAssembly ones load when first needed
+
+// geotiff.js's LZW decoder has a 4093-entry table, but TIFF LZW codes reach 4094 and it then loops forever.
+// Each code's string is a run already written to the output, so it is copied from there rather than walked back through a prefix chain
+function decodeLZW(buffer) {
+  const input = new Uint8Array(buffer);
+  const start = new Int32Array(4096), length = new Uint16Array(4096).fill(1, 0, 256);
+  let out = new Uint8Array(input.length * 4), size = 0;
+  let bit = 0, width = 9, next = 258, previous = -1;
+  while (bit + width <= input.length * 8) {
+    const byte = bit >> 3;
+    const code = ((input[byte] << 16 | input[byte + 1] << 8 | input[byte + 2]) >>> (24 - width - (bit & 7))) & ((1 << width) - 1);
+    bit += width;
+    if (code === 257) break;
+    if (code === 256) { width = 9; next = 258; previous = -1; continue; }
+    const known = code < next;
+    if (!known && previous < 0) break;
+    const entryLength = known ? length[code] : length[previous] + 1;  // unknown code = previous string + its own first byte
+    if (size + entryLength > out.length) { const grown = new Uint8Array(out.length * 2); grown.set(out); out = grown; }
+    if (code < 256) out[size] = code;
+    else {
+      const [from, copied] = known ? [start[code], entryLength] : [size - length[previous], entryLength - 1];
+      for (let i = 0; i < copied; i++) out[size + i] = out[from + i];
+      if (!known) out[size + entryLength - 1] = out[size];
+    }
+    if (previous >= 0 && next < 4096) {
+      start[next] = size - length[previous];
+      length[next++] = length[previous] + 1;
+    }
+    if (next + 1 >= 1 << width && width < 12) width++;
+    size += entryLength;
+    previous = code;
+  }
+  return out.slice(0, size).buffer;
+}
+// LZW tiles are decoded on a few workers, in parallel and without stalling the page; the page decodes them itself if workers fail
+const lzwWorkers = (() => {
+  try {
+    const code = `${decodeLZW}\nonmessage = ({data: {id, buffer}}) => { try { const out = decodeLZW(buffer); postMessage({id, out}, [out]); } catch (error) { postMessage({id, error: String(error)}); } };`;
+    const url = URL.createObjectURL(new Blob([code], {type: "text/javascript"}));
+    return Array.from({length: Math.min(4, navigator.hardwareConcurrency || 2)}, () => {
+      const worker = Object.assign(new Worker(url), {jobs: new Map()});
+      worker.onmessage = ({data: {id, out, error}}) => {
+        const {resolve, reject} = worker.jobs.get(id);
+        worker.jobs.delete(id);
+        error ? reject(new Error(error)) : resolve(out);
+      };
+      return worker;
+    });
+  } catch { return []; }
+})();
+let lzwJobs = 0;
+class LZWDecoder extends GeoTIFF.BaseDecoder {
+  decodeBlock(buffer) {
+    if (!lzwWorkers.length) return decodeLZW(buffer);
+    const worker = lzwWorkers.reduce((least, worker) => worker.jobs.size < least.jobs.size ? worker : least);
+    const id = ++lzwJobs;
+    return new Promise((resolve, reject) => {
+      worker.jobs.set(id, {resolve, reject});
+      worker.postMessage({id, buffer});
+    });
+  }
+}
+GeoTIFF.addDecoder(5, async () => LZWDecoder);
+
+// Aperio SVS tiles are JPEG 2000 codestreams (33003 YCbCr, 33005 RGB); OpenJPEG returns them as interleaved RGB, upsampling chroma itself
+let jpeg2000 = null;
+// a codestream's samples, interleaved, with its size
+async function decodeJPEG2000(codestream) {
+  jpeg2000 ??= fetch("https://cdn.jsdelivr.net/npm/@cornerstonejs/codec-openjpeg@1.3.6/dist/openjpegwasm_decode.wasm", {integrity: "sha384-vnERhjKq0JjqCuNAa/LFmVQcF6vG6mYNF49WJQCnRMAV/t9yMtqThwjxHTJ6uE4D"})
+    .then(response => response.arrayBuffer())
+    .then(wasmBinary => OpenJPEGWASM({wasmBinary, print: () => {}, printErr: () => {}}))
+    .then(codec => new codec.J2KDecoder());
+  const decoder = await jpeg2000;
+  decoder.getEncodedBuffer(codestream.length).set(codestream);
+  decoder.decode();
+  const {width, height, componentCount: samples} = decoder.getFrameInfo();
+  return {pixels: decoder.getDecodedBuffer().slice(), width, height, samples};
+}
+class JPEG2000Decoder extends GeoTIFF.BaseDecoder {
+  async decodeBlock(buffer) { return (await decodeJPEG2000(new Uint8Array(buffer))).pixels.buffer; }
+}
+for (const compression of [33003, 33005, 34712]) GeoTIFF.addDecoder(compression, async () => JPEG2000Decoder);
+
+// JPEG XR (Zeiss CZI tiles, TIFFs) and JPEG XL (TIFFs) decode in WebAssembly, each loaded when first needed; both come back as RGBA
+const JPEGXR_SCRIPT = "https://cdn.jsdelivr.net/npm/jpegxr@0.3.0/wasm/jpegxr.js";
+const JPEGXL_ROOT = "https://cdn.jsdelivr.net/npm/@jsquash/jxl@1.3.0/";
+let jpegxrCodec = null;
+let jpegxlCodec = null;
+async function decodeJPEGXR(bytes) {
+  jpegxrCodec ??= loadScript(JPEGXR_SCRIPT, "sha384-tEySVMa34aM1JEsRir0z919nV/De5kp0PSwWen/++CUvqpPDzdejwfz73CFHqWOR").then(() => window.jpegxr());
+  const {width, height, pixelInfo: {channels, bitDepth, bitsPerPixel, bgr}, bytes: pixels} = (await jpegxrCodec).decode(bytes);
+  // 8 or 16 bits a sample (16 kept to its high byte), gray or colour, perhaps padded to 4 samples a px
+  const sampleBytes = bitDepth === "16" ? 2 : bitDepth === "8" ? 1 : 0;
+  if (!sampleBytes) throw new Error(`JPEG XR ${bitDepth}-bit samples are not supported`);
+  const pxBytes = bitsPerPixel / 8, high = sampleBytes - 1, rgba = new Uint8ClampedArray(width * height * 4);
+  const [r, b] = bgr ? [2, 0] : [0, 2];
+  for (let i = 0, at = 0; i < rgba.length; i += 4, at += pxBytes) {
+    if (channels < 3) rgba[i] = rgba[i + 1] = rgba[i + 2] = pixels[at + high];
+    else [rgba[i], rgba[i + 1], rgba[i + 2]] = [pixels[at + r * sampleBytes + high], pixels[at + sampleBytes + high], pixels[at + b * sampleBytes + high]];
+    rgba[i + 3] = 255;
+  }
+  return new ImageData(rgba, width, height);
+}
+async function decodeJPEGXL(bytes) {
+  jpegxlCodec ??= Promise.all([
+    import(`${JPEGXL_ROOT}decode.js`),
+    fetch(`${JPEGXL_ROOT}codec/dec/jxl_dec.wasm`, {integrity: "sha384-nJrefhoZ7HToq7VA6kbP3TG/g8+eD4UjhgDkyl0D6a6JtkP/2kj3MlygJWP6k/Ex"}).then(response => response.arrayBuffer()).then(WebAssembly.compile),
+  ]).then(async ([codec, wasm]) => (await codec.init(wasm), codec.default));
+  return (await jpegxlCodec)(bytes.slice().buffer);
+}
+// as TIFF tile decoders: the RGBA cut to the directory's samples per px
+const rgbaSamples = ({data}, samples) => {
+  if (samples === 4) return data.buffer;
+  const out = new Uint8Array(data.length / 4 * samples);
+  for (let i = 0, j = 0; i < data.length; i += 4, j += samples) for (let s = 0; s < samples; s++) out[j + s] = data[i + s];
+  return out.buffer;
+};
+class JPEGXRDecoder extends GeoTIFF.BaseDecoder {
+  async decodeBlock(buffer) { return rgbaSamples(await decodeJPEGXR(new Uint8Array(buffer)), this.parameters?.samplesPerPixel ?? 3); }
+}
+class JPEGXLDecoder extends GeoTIFF.BaseDecoder {
+  async decodeBlock(buffer) { return rgbaSamples(await decodeJPEGXL(new Uint8Array(buffer)), this.parameters?.samplesPerPixel ?? 3); }
+}
+GeoTIFF.addDecoder(34934, async () => JPEGXRDecoder);
+for (const compression of [50002, 52546]) GeoTIFF.addDecoder(compression, async () => JPEGXLDecoder);
+
+// ---- core/dicom.js ----
+// a DICOM whole-slide image is a folder of .dcm files of one series: each pyramid level (or part of one, a concatenation) is a file whose
+// frames are tiles of the level, in row order (TILED_FULL) or each placed by its own position (TILED_SPARSE), and the label, overview
+// and thumbnail photos are files of their own. Only explicit VR little endian files are read. The layout follows OpenSlide's dicom reader
+const DICOM_LONG_VRS = new Set(["OB", "OD", "OF", "OL", "OV", "OW", "SQ", "SV", "UC", "UN", "UR", "UT", "UV"]);
+const DICOM_NUMBER_SIZES = {US: 2, SS: 2, UL: 4, SL: 4, FL: 4, FD: 8, UV: 8, SV: 8};
+const DECODED_FRAMES = 96;  // ~0.3 MB each for 256 px tiles
+const decodedFrames = new Map();
+const dicomTag = (view, at) => (view.getUint16(at, true) << 16 | view.getUint16(at + 2, true)) >>> 0;
+// a dataset's elements by tag, sequences as arrays of datasets; reading stops at the pixel data, whose place is kept.
+// A read past the buffer throws a RangeError, and the caller reads more of the file
+function dicomElements(view, at, end) {
+  const elements = new Map();
+  while (at < end) {
+    const tag = dicomTag(view, at);
+    if (tag === 0xfffee00d) return {elements, at: at + 8};  // end of an item of undefined length
+    const vr = String.fromCharCode(view.getUint8(at + 4), view.getUint8(at + 5));
+    const long = DICOM_LONG_VRS.has(vr);
+    const length = long ? view.getUint32(at + 8, true) : view.getUint16(at + 6, true);
+    at += long ? 12 : 8;
+    if (tag === 0x7fe00010) {
+      elements.set(tag, {at, length});
+      return {elements, at};
+    }
+    if (vr === "SQ") {
+      const items = [], stop = length === 0xffffffff ? Infinity : at + length;
+      while (at < stop) {
+        const [itemTag, itemLength] = [dicomTag(view, at), view.getUint32(at + 4, true)];
+        at += 8;
+        if (itemTag === 0xfffee0dd) break;  // end of a sequence of undefined length
+        const item = dicomElements(view, at, itemLength === 0xffffffff ? Infinity : at + itemLength);
+        items.push(item.elements);
+        at = itemLength === 0xffffffff ? item.at : at + itemLength;
+      }
+      elements.set(tag, items);
+    } else {
+      if (length === 0xffffffff) throw new Error("DICOM element of undefined length outside the pixel data");
+      elements.set(tag, {vr, bytes: new Uint8Array(view.buffer, view.byteOffset + at, length)});
+      at += length;
+    }
+  }
+  return {elements, at};
+}
+const dicomText = (elements, tag) => {
+  const bytes = elements?.get(tag)?.bytes;
+  return bytes ? new TextDecoder().decode(bytes).replace(/[\0 ]+$/, "").trim() || null : null;
+};
+function dicomNumbers(elements, tag) {
+  const element = elements?.get(tag);
+  if (!element?.bytes) return [];
+  const size = DICOM_NUMBER_SIZES[element.vr];
+  if (!size) return (dicomText(elements, tag) ?? "").split("\\").filter(Boolean).map(Number);
+  const view = new DataView(element.bytes.buffer, element.bytes.byteOffset, element.bytes.byteLength);
+  const read = {US: "getUint16", SS: "getInt16", UL: "getUint32", SL: "getInt32", FL: "getFloat32", FD: "getFloat64", UV: "getBigUint64", SV: "getBigInt64"}[element.vr];
+  return Array.from({length: element.bytes.length / size}, (_, i) => Number(view[read](i * size, true)));
+}
+const dicomNumber = (elements, tag) => dicomNumbers(elements, tag)[0] ?? null;
+const dicomItem = (elements, ...tags) => tags.reduce((item, tag) => item?.get(tag)?.[0], elements);
+
+// a file's elements up to its pixel data, or null if it is not a DICOM file; more of the file is read until they fit
+async function readDICOMHeader(file) {
+  for (let size = 1 << 20; ; size *= 4) {
+    const buffer = await file.slice(0, size).arrayBuffer(), view = new DataView(buffer);
+    if (buffer.byteLength < 144 || new TextDecoder().decode(new Uint8Array(buffer, 128, 4)) !== "DICM") return null;
+    try {
+      const metaEnd = 144 + view.getUint32(140, true);  // the file meta group's length, its first element
+      const meta = dicomElements(view, 132, metaEnd).elements;
+      const syntax = dicomText(meta, 0x00020010);
+      if (syntax === "1.2.840.10008.1.2" || syntax === "1.2.840.10008.1.2.2") throw new Error(`DICOM files in implicit VR or big endian (${syntax}) are not supported`);
+      const {elements} = dicomElements(view, metaEnd, buffer.byteLength >= file.size ? buffer.byteLength : Infinity);
+      return {file, syntax, elements};
+    } catch (error) {
+      if (!(error instanceof RangeError) || buffer.byteLength >= file.size) throw error;
+    }
+  }
+}
+
+// each frame's byte range in the file: uncompressed frames follow each other; compressed ones are items of the pixel data, found from
+// the extended or basic offset table, or else by walking the items, one per frame
+async function dicomFrameRanges(header, count) {
+  const {file, elements} = header, pixels = elements.get(0x7fe00010);
+  if (!pixels) throw new Error("DICOM image has no pixel data");
+  if (pixels.length !== 0xffffffff) {
+    const size = pixels.length / count;
+    return Array.from({length: count}, (_, i) => [pixels.at + i * size, pixels.at + (i + 1) * size]);
+  }
+  const head = new DataView(await file.slice(pixels.at, pixels.at + 8).arrayBuffer());
+  const tableLength = head.getUint32(4, true), first = pixels.at + 8 + tableLength;
+  let offsets = dicomNumbers(elements, 0x7fe00001);
+  if (!offsets.length && tableLength) {
+    const table = new DataView(await file.slice(pixels.at + 8, first).arrayBuffer());
+    offsets = Array.from({length: tableLength / 4}, (_, i) => table.getUint32(i * 4, true));
+  }
+  if (offsets.length === count) return offsets.map((offset, i) => [first + offset, i + 1 < count ? first + offsets[i + 1] : file.size]);
+  const items = [];
+  let chunk = new DataView(new ArrayBuffer(0)), chunkAt = first;
+  for (let at = first; at + 8 <= file.size;) {
+    if (at + 8 > chunkAt + chunk.byteLength) [chunk, chunkAt] = [new DataView(await file.slice(at, at + (4 << 20)).arrayBuffer()), at];
+    const tag = dicomTag(chunk, at - chunkAt);
+    if (tag !== 0xfffee000) break;
+    const end = at + 8 + chunk.getUint32(at - chunkAt + 4, true);
+    items.push([at, end]);
+    at = end;
+  }
+  if (items.length === count) return items;
+  if (count === 1 && items.length) return [[items[0][0], items.at(-1)[1]]];
+  throw new Error("DICOM frames split into several items, with no offset table");
+}
+// a compressed frame's data: its items' contents, joined
+function dicomFrameData(buffer) {
+  const view = new DataView(buffer), parts = [];
+  for (let at = 0; at + 8 <= buffer.byteLength && dicomTag(view, at) === 0xfffee000;) {
+    const length = view.getUint32(at + 4, true);
+    parts.push(new Uint8Array(buffer, at + 8, Math.min(length, buffer.byteLength - at - 8)));
+    at += 8 + length;
+  }
+  if (parts.length === 1) return parts[0];
+  const data = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
+  parts.reduce((at, part) => (data.set(part, at), at + part.length), 0);
+  return data;
+}
+const DICOM_SYNTAXES = {
+  "1.2.840.10008.1.2.1": "uncompressed", "1.2.840.10008.1.2.4.50": "JPEG", "1.2.840.10008.1.2.4.51": "JPEG",
+  "1.2.840.10008.1.2.4.90": "JPEG 2000", "1.2.840.10008.1.2.4.91": "JPEG 2000",
+  "1.2.840.10008.1.2.4.201": "HTJ2K", "1.2.840.10008.1.2.4.202": "HTJ2K", "1.2.840.10008.1.2.4.203": "HTJ2K",
+};
+// a frame as a bitmap. JPEGs whose samples are RGB, not YCbCr, get an Adobe marker saying so, or the browser converts them as YCbCr
+async function decodeDICOMFrame(instance, range) {
+  const {syntax, columns, rows, samples, photometric, planar} = instance;
+  const buffer = await instance.file.slice(...range).arrayBuffer();
+  const kind = DICOM_SYNTAXES[syntax];
+  if (kind === "JPEG") {
+    let data = dicomFrameData(buffer);
+    if (photometric === "RGB") data = new Blob([data.subarray(0, 2), new Uint8Array([0xff, 0xee, 0, 14, 65, 100, 111, 98, 101, 0, 100, 0, 0, 0, 0, 0]), data.subarray(2)]);
+    return createImageBitmap(new Blob([data], {type: "image/jpeg"}), {colorSpaceConversion: "none"});
+  }
+  let pixels;
+  if (kind === "JPEG 2000" || kind === "HTJ2K") pixels = new Uint8Array(await new JPEG2000Decoder().decodeBlock(dicomFrameData(buffer).slice().buffer));
+  else if (kind === "uncompressed") pixels = new Uint8Array(buffer);
+  else throw new Error(`DICOM transfer syntax ${syntax} is not supported`);
+  const rgba = new Uint8ClampedArray(columns * rows * 4), count = columns * rows;
+  for (let i = 0; i < count; i++) {
+    const at = planar ? i : i * samples, step = planar ? count : 1;
+    rgba[i * 4] = pixels[at];
+    rgba[i * 4 + 1] = pixels[at + (samples > 1 ? step : 0)];
+    rgba[i * 4 + 2] = pixels[at + (samples > 1 ? 2 * step : 0)];
+    rgba[i * 4 + 3] = 255;
+  }
+  if (kind === "uncompressed" && photometric === "YBR_FULL") fromYCbCr(rgba);
+  return createImageBitmap(new ImageData(rgba, columns, rows));
+}
+
+// one image of the series (a level, or a photo) from the files holding its frames; tiles left out of a sparse image are white
+async function dicomImage(headers) {
+  const tiles = new Map();
+  let first = null;
+  for (const header of headers) {
+    const {elements} = header;
+    const instance = {
+      file: header.file, syntax: header.syntax, photometric: dicomText(elements, 0x00280004),
+      columns: dicomNumber(elements, 0x00280011), rows: dicomNumber(elements, 0x00280010),
+      samples: dicomNumber(elements, 0x00280002) ?? 1, planar: dicomNumber(elements, 0x00280006) === 1,
+    };
+    if (dicomNumber(elements, 0x00280100) !== 8) throw new Error("only 8-bit DICOM images are supported");
+    first ??= {...instance, width: dicomNumber(elements, 0x00480006) ?? instance.columns, height: dicomNumber(elements, 0x00480007) ?? instance.rows};
+    const count = dicomNumber(elements, 0x00280008) ?? 1;
+    const ranges = await dicomFrameRanges(header, count);
+    const [across, down] = [Math.ceil(first.width / first.columns), Math.ceil(first.height / first.rows)];
+    const perFrame = elements.get(0x52009230);
+    if (dicomText(elements, 0x00209311) === "TILED_SPARSE" && perFrame) {
+      // other focal planes are left out: only frames at the first frame's depth
+      const depth = frame => dicomNumber(dicomItem(frame, 0x0048021a), 0x0040074a);
+      const plane = depth(perFrame[0]);
+      perFrame.forEach((frame, i) => {
+        const position = dicomItem(frame, 0x0048021a);
+        if (!position || depth(frame) !== plane) return;
+        const [x, y] = [dicomNumber(position, 0x0048021e) - 1, dicomNumber(position, 0x0048021f) - 1];
+        const key = `${Math.floor(x / first.columns)},${Math.floor(y / first.rows)}`;
+        if (!tiles.has(key)) tiles.set(key, {instance, range: ranges[i]});
+      });
+    } else {
+      // frames run across, then down, then through focal planes and optical paths, of which only the first are read
+      const offset = dicomNumber(elements, 0x00209228) ?? 0;
+      ranges.forEach((range, i) => {
+        if (offset + i < across * down) tiles.set(`${(offset + i) % across},${Math.floor((offset + i) / across)}`, {instance, range});
+      });
+    }
+  }
+  const {width, height, columns, rows} = first, key = nextImageId();
+  const frame = (tx, ty) => {
+    const id = `${key}/${tx}/${ty}`;
+    let bitmap = decodedFrames.get(id);
+    decodedFrames.delete(id);
+    const tile = tiles.get(`${tx},${ty}`);
+    if (!tile) return null;
+    bitmap ??= decodeDICOMFrame(tile.instance, tile.range);
+    bitmap.catch(() => decodedFrames.delete(id));
+    decodedFrames.set(id, bitmap);
+    if (decodedFrames.size > DECODED_FRAMES) decodedFrames.delete(decodedFrames.keys().next().value);
+    return bitmap;
+  };
+  return {
+    getWidth: () => width, getHeight: () => height, syntax: first.syntax,
+    async read(left, top, right, bottom) {
+      const canvas = new OffscreenCanvas(right - left, bottom - top), context = canvas.getContext("2d");
+      context.fillStyle = "white";
+      context.fillRect(0, 0, right - left, bottom - top);
+      const reads = [];
+      for (let ty = Math.floor(top / rows); ty * rows < bottom; ty++)
+        for (let tx = Math.floor(left / columns); tx * columns < right; tx++)
+          reads.push(frame(tx, ty)?.then(bitmap => context.drawImage(bitmap, tx * columns - left, ty * rows - top)));
+      await Promise.all(reads);
+      return canvas.transferToImageBitmap();
+    },
+  };
+}
+
+async function openDICOM(files) {
+  const headers = (await Promise.all(files.map(readDICOMHeader))).filter(header => header?.elements.has(0x7fe00010));
+  const kind = header => (dicomText(header.elements, 0x00080008) ?? "").split("\\")[2];
+  const size = header => (dicomNumber(header.elements, 0x00480006) ?? 0) * (dicomNumber(header.elements, 0x00480007) ?? 0);
+  // the series of the largest pyramid level; other series in the folder are left out
+  const largest = headers.filter(header => kind(header) === "VOLUME").sort((a, b) => size(b) - size(a))[0];
+  if (!largest) throw new Error("no DICOM whole-slide image in its files");
+  const series = dicomText(largest.elements, 0x0020000e);
+  const ofSeries = headers.filter(header => dicomText(header.elements, 0x0020000e) === series);
+  // a level is the files of one size; parts of a concatenation are joined, and of other files of that size (another focal plane or
+  // optical path) only the first is read
+  const bySize = Object.values(Object.groupBy(ofSeries.filter(header => kind(header) === "VOLUME"), size));
+  const stored = await Promise.all(bySize.map(group => {
+    const concatenation = dicomText(group[0].elements, 0x00209161);
+    return dicomImage(concatenation ? group.filter(header => dicomText(header.elements, 0x00209161) === concatenation) : group.slice(0, 1));
+  }));
+  stored.sort((a, b) => b.getWidth() - a.getWidth());
+  const [width, height] = [stored[0].getWidth(), stored[0].getHeight()];
+  const levels = stored.map(image => ({image, downsample: width / image.getWidth()}));
+  const {source, drawRegion} = pyramidSource(width, height, levels, readLevel);
+
+  const {elements} = bySize.flat().find(header => size(header) === width * height);
+  const spacing = dicomNumbers(dicomItem(elements, 0x52009229, 0x00289110), 0x00280030);  // mm, rows then columns
+  const mpp = spacing[1] > 0 ? spacing[1] * 1e3 : null;
+  const date = (dicomText(elements, 0x0008002a) ?? `${dicomText(elements, 0x00080023) ?? ""}${dicomText(elements, 0x00080033) ?? ""}`)
+    .match(/^(\d{4})(\d\d)(\d\d)(?:(\d\d)(\d\d)(\d\d))?/);
+  const metadata = metadataRows({
+    format: ["DICOM WSI", DICOM_SYNTAXES[stored[0].syntax]].filter(Boolean).join(", "),
+    width, height, mpp, levels: levels.length, bytes: ofSeries.reduce((sum, header) => sum + header.file.size, 0),
+    objective: dicomNumber(dicomItem(elements, 0x00480105), 0x00480112),
+    scanner: [dicomText(elements, 0x00080070), dicomText(elements, 0x00081090)].filter(Boolean).join(" "),
+    scanned: date && `${date[1]}-${date[2]}-${date[3]}${date[4] ? ` ${date[4]}:${date[5]}:${date[6]}` : ""}`,
+    original: dicomText(elements, 0x00400512),
+    software: dicomText(elements, 0x00181020),
+  });
+  // the label, overview and thumbnail photos, named as OpenSlide names them
+  const associated = [];
+  for (const [name, type] of [["label", "LABEL"], ["macro", "OVERVIEW"], ["thumbnail", "THUMBNAIL"]]) {
+    const header = ofSeries.find(header => kind(header) === type);
+    if (!header) continue;
+    try {
+      const image = await dicomImage([header]);
+      const canvas = new OffscreenCanvas(image.getWidth(), image.getHeight());
+      const bitmap = await image.read(0, 0, image.getWidth(), image.getHeight());
+      canvas.getContext("2d").drawImage(bitmap, 0, 0);
+      bitmap.close();
+      associated.push([name, await canvas.convertToBlob({type: "image/png"})]);
+    } catch {}  // a photo that cannot be read is left out
+  }
+  return {width, height, mpp, metadata, associated, inferenceMpp: mpp, image: regionReader(drawRegion), drawRegion, source};
+}
+
+// ---- core/vms.js ----
+// Hamamatsu VMS and VMU slides: an index file (.vms, .vmu) naming the full-resolution images (a grid of them in VMS), a map image at low
+// resolution and a macro photo, all in one folder. VMS images are JPEGs read in blocks of restart intervals, as NDPI levels are; VMU images
+// are NGR files: 12-bit RGB in 16-bit samples, stored in columns. Other focal planes are left out. The layout follows OpenSlide's hamamatsu reader
+async function ngrLevel(file) {
+  const head = new DataView(await file.slice(0, 28).arrayBuffer());
+  if (head.byteLength < 28 || head.getUint8(0) !== 71 || head.getUint8(1) !== 78) throw new Error(`${file.name} is not an NGR image`);
+  const [width, height, columnWidth, start] = [head.getInt32(4, true), head.getInt32(8, true), head.getInt32(12, true), head.getInt32(24, true)];
+  if (width <= 0 || height <= 0 || columnWidth <= 0 || start <= 0) throw new Error(`${file.name} has a bad NGR header`);
+  return {
+    getWidth: () => width, getHeight: () => height,
+    async read(left, top, right, bottom) {
+      const [outWidth, outHeight] = [right - left, bottom - top];
+      const rgba = new Uint8ClampedArray(outWidth * outHeight * 4).fill(255);
+      const reads = [];
+      for (let column = Math.floor(left / columnWidth); column * columnWidth < right; column++) {
+        const offset = start + (column * height + top) * columnWidth * 6;
+        reads.push(file.slice(offset, offset + outHeight * columnWidth * 6).arrayBuffer().then(buffer => {
+          const samples = new Uint16Array(buffer, 0, buffer.byteLength >> 1);
+          const [x0, x1] = [Math.max(left, column * columnWidth), Math.min(right, (column + 1) * columnWidth)];
+          for (let y = 0; y < outHeight; y++)
+            for (let x = x0; x < x1; x++) {
+              const from = (y * columnWidth + x - column * columnWidth) * 3, to = (y * outWidth + x - left) * 4;
+              rgba[to] = samples[from] >> 4;
+              rgba[to + 1] = samples[from + 1] >> 4;
+              rgba[to + 2] = samples[from + 2] >> 4;
+            }
+        }));
+      }
+      await Promise.all(reads);
+      return createImageBitmap(new ImageData(rgba, outWidth, outHeight));
+    },
+  };
+}
+async function openVMS(files, index) {
+  const ini = parseINI(await index.text());
+  const vmu = !!ini["Uncompressed Virtual Microscope Specimen"];
+  const group = ini["Virtual Microscope Specimen"] ?? ini["Uncompressed Virtual Microscope Specimen"];
+  if (!group) throw new Error(`${index.name} is not a Hamamatsu VMS or VMU file`);
+  const file = name => files.get(String(name).toLowerCase()) ?? (() => { throw new Error(`${name} is missing: a ${vmu ? "VMU" : "VMS"} slide is a folder, so use Open folder`); })();
+  const [columns, rows] = vmu ? [1, 1] : [Number(group.NoJpegColumns), Number(group.NoJpegRows)];
+  if (!(columns >= 1 && rows >= 1)) throw new Error(`${index.name} does not say how many images it has`);
+  // ImageFile, ImageFile(z), ImageFile(x,y) or ImageFile(z,x,y)
+  const names = [];
+  for (const [key, value] of Object.entries(group)) {
+    const suffix = key.match(/^ImageFile(?:\(([-\d,\s]*)\))?$/);
+    if (!suffix) continue;
+    const numbers = suffix[1] ? suffix[1].split(",").map(Number) : [];
+    const [layer, column, row] = numbers.length === 1 ? [numbers[0], 0, 0] : numbers.length === 2 ? [0, ...numbers] : numbers.length === 3 ? numbers : [0, 0, 0];
+    if (layer === 0 && column < columns && row < rows) names[row * columns + column] = value;
+  }
+  if (names.filter(Boolean).length !== columns * rows) throw new Error(`${index.name} does not name all its images`);
+  const read = vmu ? image => ngrLevel(file(image)) : image => { const jpeg = file(image); return jpegLevel(jpeg, 0, jpeg.size); };
+  const images = await Promise.all(names.map(read));
+  // the grid's images placed side by side: their widths along the first row, heights down the first column
+  const xs = [0], ys = [0];
+  for (let c = 0; c < columns; c++) xs.push(xs[c] + images[c].getWidth());
+  for (let r = 0; r < rows; r++) ys.push(ys[r] + images[r * columns].getHeight());
+  const [width, height] = [xs[columns], ys[rows]];
+  const base = images.length === 1 ? images[0] : compositeLevel(width, height, images.map((image, i) => ({image, x: xs[i % columns], y: ys[Math.floor(i / columns)]})));
+  const levels = [{image: base, downsample: 1}];
+  if (group.MapFile) {
+    const map = await read(group.MapFile);
+    levels.push({image: map, downsample: width / map.getWidth()});
+  }
+  const {source, drawRegion} = pyramidSource(width, height, levels, readLevel);
+
+  const physical = Number(group.PhysicalWidth);
+  const mpp = physical > 0 ? physical / (1000 * width) : null;
+  const metadata = metadataRows({
+    format: vmu ? "Hamamatsu VMU, uncompressed" : "Hamamatsu VMS, JPEG", width, height, mpp, levels: levels.length,
+    bytes: [...files.values()].reduce((sum, file) => sum + file.size, 0), objective: Number(group.SourceLens) || null, original: group.Reference,
+  });
+  const macro = group.MacroImage && files.get(group.MacroImage.toLowerCase());
+  const associated = macro ? [["macro", macro.slice(0, macro.size, "image/jpeg")]] : [];
+  return {width, height, mpp, metadata, associated, inferenceMpp: mpp, image: regionReader(drawRegion), drawRegion, source};
+}
+
+// ---- core/sqlite.js ----
+// a read-only SQLite reader over a file, page by page: tables are walked or searched by rowid, and an index on a text column
+// finds a row by its key without reading the table. Enough for Sakura's SVSlide files; WITHOUT ROWID tables are not read
+const SQLITE_PAGE_CACHE = 512;
+async function openSQLite(file) {
+  const head = new Uint8Array(await file.slice(0, 100).arrayBuffer());
+  if (new TextDecoder().decode(head.subarray(0, 15)) !== "SQLite format 3") return null;
+  const pageSize = (head[16] << 8 | head[17]) === 1 ? 65536 : head[16] << 8 | head[17];
+  const usable = pageSize - head[20];
+  if (head[56] > 1) throw new Error("SQLite files in UTF-16 are not supported");
+  const pages = new Map();
+  const page = number => {
+    let read = pages.get(number);
+    pages.delete(number);
+    read ??= file.slice((number - 1) * pageSize, number * pageSize).arrayBuffer().then(buffer => new Uint8Array(buffer));
+    pages.set(number, read);
+    if (pages.size > SQLITE_PAGE_CACHE) pages.delete(pages.keys().next().value);
+    return read;
+  };
+  const varint = (bytes, at) => {
+    let value = 0;
+    for (let i = 0; i < 8; i++) {
+      value = value * 128 + (bytes[at + i] & 127);
+      if (!(bytes[at + i] & 128)) return [value, at + i + 1];
+    }
+    return [value * 256 + bytes[at + 8], at + 9];
+  };
+  const u32 = (bytes, at) => (bytes[at] << 24 | bytes[at + 1] << 16 | bytes[at + 2] << 8 | bytes[at + 3]) >>> 0;
+  // a cell's payload: the part on its page, then its overflow pages unless only the start is wanted
+  async function payload(bytes, at, size, index, start = false) {
+    const most = index ? Math.floor((usable - 12) * 64 / 255) - 23 : usable - 35;
+    if (size <= most) return bytes.subarray(at, at + size);
+    const least = Math.floor((usable - 12) * 32 / 255) - 23;
+    const local = least + (size - least) % (usable - 4) <= most ? least + (size - least) % (usable - 4) : least;
+    if (start) return bytes.subarray(at, at + local);
+    const out = new Uint8Array(size);
+    out.set(bytes.subarray(at, at + local));
+    for (let filled = local, next = u32(bytes, at + local); filled < size && next; ) {
+      const overflow = await page(next);
+      const part = Math.min(size - filled, usable - 4);
+      out.set(overflow.subarray(4, 4 + part), filled);
+      filled += part;
+      next = u32(overflow, 0);
+    }
+    return out;
+  }
+  // a record's values: null, numbers, text or bytes
+  const record = bytes => {
+    const [headerSize] = varint(bytes, 0), types = [];
+    for (let at = varint(bytes, 0)[1]; at < headerSize;) { const [type, next] = varint(bytes, at); types.push(type); at = next; }
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), values = [];
+    let at = headerSize;
+    for (const type of types) {
+      if (type === 0) values.push(null);
+      else if (type >= 1 && type <= 6) {
+        const size = [0, 1, 2, 3, 4, 6, 8][type];
+        let value = 0;
+        for (let i = 0; i < size; i++) value = value * 256 + bytes[at + i];
+        if (bytes[at] & 128) value -= 2 ** (8 * size);
+        values.push(value);
+        at += size;
+      } else if (type === 7) { values.push(view.getFloat64(at)); at += 8; }
+      else if (type === 8 || type === 9) values.push(type - 8);
+      else if (type >= 12) {
+        const size = (type - 12) >> 1;
+        values.push(type % 2 ? new TextDecoder().decode(bytes.subarray(at, at + size)) : bytes.subarray(at, at + size));
+        at += size;
+      }
+    }
+    return values;
+  };
+  // every row of a table b-tree, as [rowid, values], in rowid order; with `start`, only the values on the row's page are read
+  async function* rows(root, start = false) {
+    const bytes = await page(root), base = root === 1 ? 100 : 0, kind = bytes[base];
+    const count = bytes[base + 3] << 8 | bytes[base + 4];
+    const cells = Array.from({length: count}, (_, i) => bytes[base + (kind === 5 ? 12 : 8) + i * 2] << 8 | bytes[base + (kind === 5 ? 12 : 8) + i * 2 + 1]);
+    if (kind === 5) {
+      for (const cell of cells) yield* rows(u32(bytes, cell), start);
+      yield* rows(u32(bytes, base + 8), start);
+    } else if (kind === 13) {
+      for (const cell of cells) {
+        const [size, afterSize] = varint(bytes, cell), [rowid, at] = varint(bytes, afterSize);
+        yield [rowid, record(await payload(bytes, at, size, false, start))];
+      }
+    } else throw new Error("SQLite table page of an unknown kind");
+  }
+  // the row with this rowid, or null
+  async function row(root, rowid) {
+    for (let number = root; ;) {
+      const bytes = await page(number), base = number === 1 ? 100 : 0, kind = bytes[base];
+      const count = bytes[base + 3] << 8 | bytes[base + 4], cellAt = i => bytes[base + (kind === 5 ? 12 : 8) + i * 2] << 8 | bytes[base + (kind === 5 ? 12 : 8) + i * 2 + 1];
+      if (kind === 5) {
+        let next = u32(bytes, base + 8);
+        for (let i = 0; i < count; i++) if (rowid <= varint(bytes, cellAt(i) + 4)[0]) { next = u32(bytes, cellAt(i)); break; }
+        number = next;
+      } else if (kind === 13) {
+        for (let i = 0; i < count; i++) {
+          const [size, afterSize] = varint(bytes, cellAt(i)), [id, start] = varint(bytes, afterSize);
+          if (id === rowid) return record(await payload(bytes, start, size, false));
+        }
+        return null;
+      } else throw new Error("SQLite table page of an unknown kind");
+    }
+  }
+  // every key of an index b-tree, as its values (the indexed columns, then the rowid), in key order
+  async function* keys(root) {
+    const bytes = await page(root), kind = bytes[0];
+    const count = bytes[3] << 8 | bytes[4];
+    const cells = Array.from({length: count}, (_, i) => bytes[(kind === 2 ? 12 : 8) + i * 2] << 8 | bytes[(kind === 2 ? 12 : 8) + i * 2 + 1]);
+    for (const cell of cells) {
+      if (kind === 2) yield* keys(u32(bytes, cell));
+      const [size, start] = varint(bytes, kind === 2 ? cell + 4 : cell);
+      yield record(await payload(bytes, start, size, true));
+    }
+    if (kind === 2) yield* keys(u32(bytes, 8));
+  }
+  // the rowid of the first key equal to `key` in its first column (text, compared as bytes), or null
+  async function lookup(root, key) {
+    for (let number = root; ;) {
+      const bytes = await page(number), kind = bytes[0];
+      const count = bytes[3] << 8 | bytes[4], cellAt = i => bytes[(kind === 2 ? 12 : 8) + i * 2] << 8 | bytes[(kind === 2 ? 12 : 8) + i * 2 + 1];
+      let next = kind === 2 ? u32(bytes, 8) : null;
+      for (let i = 0; i < count; i++) {
+        const cell = cellAt(i), [size, start] = varint(bytes, kind === 2 ? cell + 4 : cell);
+        const values = record(await payload(bytes, start, size, true));
+        if (values[0] === key) return values.at(-1);
+        if (values[0] > key) { next = kind === 2 ? u32(bytes, cell) : null; break; }
+      }
+      if (next === null) return null;
+      number = next;
+    }
+  }
+  // the schema: each table's root page and column names (from its CREATE TABLE), and each index's root page and table
+  const tables = new Map(), indexes = [];
+  for await (const [, [type, name, table, root, sql]] of rows(1)) {
+    if (type === "table" && sql) tables.set(name.toLowerCase(), {root, columns: sqlColumns(sql)});
+    else if (type === "index" && root) indexes.push({table: table.toLowerCase(), root, sql});
+  }
+  // a table's rows as objects; an INTEGER PRIMARY KEY column holds the rowid
+  async function* objects(name) {
+    const table = tables.get(name.toLowerCase());
+    if (!table) throw new Error(`the file has no ${name} table`);
+    for await (const [rowid, values] of rows(table.root))
+      yield Object.fromEntries(table.columns.map(({name, rowid: alias}, i) => [name, alias ? rowid : values[i] ?? null]));
+  }
+  return {tables, indexes, objects, rows, row, lookup, keys};
+}
+// a CREATE TABLE statement's column names, and which is the rowid's alias
+function sqlColumns(sql) {
+  const body = sql.slice(sql.indexOf("(") + 1, sql.lastIndexOf(")"));
+  const parts = [];
+  let depth = 0, current = "";
+  for (const char of body) {
+    if (char === "(") depth++;
+    if (char === ")") depth--;
+    if (char === "," && !depth) { parts.push(current); current = ""; } else current += char;
+  }
+  parts.push(current);
+  return parts.map(part => part.trim())
+    .filter(part => !/^(constraint|primary|unique|check|foreign)\b/i.test(part))
+    .map(part => {
+      const name = part.match(/^("(?:[^"]|"")*"|\[[^\]]*\]|`[^`]*`|\S+)/)[1].replace(/^["[`]|["\]`]$/g, "");
+      return {name, rowid: /^\S+\s+integer\s+primary\s+key/i.test(part.replace(/^("(?:[^"]|"")*"|\[[^\]]*\]|`[^`]*`)/, "x"))};
+    });
+}
+
+// ---- core/sakura.js ----
+// a Sakura SVSlide file is an SQLite database. Each tile is three gray JPEGs, red, green and blue, stored under an id
+// "T;x|y;downsample;colour;focal plane" in a table the DataManagerSQLiteConfigXPO table names; the label, macro and thumbnail photos
+// are JPEGs in the slide's tables. The middle focal plane is read. The layout follows OpenSlide's sakura reader
+const SAKURA_TILE_CACHE = 64;
+async function openSakura(file) {
+  const db = await openSQLite(file);
+  if (!db) throw new Error("not an SQLite file");
+  let tableName = null;
+  for await (const row of db.objects("DataManagerSQLiteConfigXPO")) tableName ??= row.TableName;
+  const table = db.tables.get(String(tableName).toLowerCase());
+  if (!table) throw new Error("the slide's tile table is missing");
+  const idColumn = table.columns.findIndex(({name}) => name.toLowerCase() === "id"), dataColumn = table.columns.findIndex(({name}) => name.toLowerCase() === "data");
+  // the id index, if there is one, finds a tile's row; else every row's id is read once
+  const index = db.indexes.find(index => index.table === String(tableName).toLowerCase() && (!index.sql || /\(\s*["[`]?id["\]`]?\s*(,|\))/i.test(index.sql)));
+  const ids = [], rowids = new Map();
+  if (index) for await (const key of db.keys(index.root)) ids.push(key[0]);
+  else for await (const [rowid, values] of db.rows(table.root, true)) { rowids.set(values[idColumn], rowid); ids.push(values[idColumn]); }
+  const data = async id => {
+    const rowid = index ? await db.lookup(index.root, id) : rowids.get(id);
+    if (rowid == null) return null;
+    return (await db.row(table.root, rowid))?.[dataColumn] ?? null;
+  };
+  const text = value => typeof value === "string" ? value : value ? new TextDecoder().decode(value) : null;
+  if (text(await data("++MagicBytes"))?.replace(/\0+$/, "") !== "SVGigaPixelImage") throw new Error("not a Sakura SVSlide file");
+  const header = await data("Header");
+  if (!header || header.length < 20) throw new Error("the slide has no header");
+  const headerView = new DataView(header.buffer, header.byteOffset, header.byteLength);
+  const [tileSize, width, height, planes] = [0, 4, 8, 16].map(at => headerView.getUint32(at, true));
+  const plane = Math.floor(planes / 2) + planes % 2 - 1;
+  // the levels are the downsamples tiles exist at
+  const downsamples = [...new Set(ids.map(id => id?.match?.(/^T;\d+\|\d+;(\d+);[0-2];0$/)?.[1]).filter(Boolean).map(Number))]
+    .filter(downsample => downsample > 0 && !(downsample & (downsample - 1))).sort((a, b) => a - b);
+  if (!downsamples.length) throw new Error("the slide has no tiles");
+  const decoded = new Map(), key = nextImageId();
+  const tile = (downsample, column, row) => {
+    const id = `${key}/${downsample}/${column}/${row}`;
+    let bitmap = decoded.get(id);
+    decoded.delete(id);
+    bitmap ??= (async () => {
+      const channels = await Promise.all([0, 1, 2].map(async colour => {
+        const jpeg = await data(`T;${column * tileSize * downsample}|${row * tileSize * downsample};${downsample};${colour};${plane}`);
+        if (!jpeg) return null;
+        const bitmap = await createImageBitmap(new Blob([jpeg], {type: "image/jpeg"}), {colorSpaceConversion: "none"});
+        const context = new OffscreenCanvas(tileSize, tileSize).getContext("2d", {willReadFrequently: true});
+        context.drawImage(bitmap, 0, 0);
+        bitmap.close();
+        return context.getImageData(0, 0, tileSize, tileSize).data;
+      }));
+      if (channels.some(channel => !channel)) return null;  // a tile not scanned
+      const rgba = new Uint8ClampedArray(tileSize * tileSize * 4);
+      for (let i = 0; i < rgba.length; i += 4) [rgba[i], rgba[i + 1], rgba[i + 2], rgba[i + 3]] = [channels[0][i], channels[1][i], channels[2][i], 255];
+      return createImageBitmap(new ImageData(rgba, tileSize, tileSize));
+    })();
+    bitmap.catch(() => decoded.delete(id));
+    decoded.set(id, bitmap);
+    if (decoded.size > SAKURA_TILE_CACHE) decoded.delete(decoded.keys().next().value);
+    return bitmap;
+  };
+  const levels = downsamples.map(downsample => {
+    const [levelWidth, levelHeight] = [Math.floor(width / downsample), Math.floor(height / downsample)];
+    return {downsample, image: {
+      getWidth: () => levelWidth, getHeight: () => levelHeight,
+      async read(left, top, right, bottom) {
+        const canvas = new OffscreenCanvas(right - left, bottom - top), context = canvas.getContext("2d");
+        context.fillStyle = "white";
+        context.fillRect(0, 0, right - left, bottom - top);
+        const reads = [];
+        for (let row = Math.floor(top / tileSize); row * tileSize < bottom; row++)
+          for (let column = Math.floor(left / tileSize); column * tileSize < right; column++)
+            reads.push(tile(downsample, column, row).then(bitmap => bitmap && context.drawImage(bitmap, column * tileSize - left, row * tileSize - top)));
+        await Promise.all(reads);
+        return canvas.transferToImageBitmap();
+      },
+    }};
+  });
+  const {source, drawRegion} = pyramidSource(width, height, levels, readLevel);
+
+  // the slide's and its scan's rows, and the photos they point to
+  const first = async name => { try { for await (const row of db.objects(name)) return row; } catch {} return null; };
+  const slide = await first("SVSlideDataXPO"), scan = await first("SVHRScanDataXPO");
+  const mpp = Number(scan?.ResolutionMmPerPix) * 1000 || null;
+  const metadata = metadataRows({
+    format: "Sakura SVSlide, JPEG", width, height, mpp, levels: levels.length, bytes: file.size,
+    objective: Number(scan?.NominalLensMagnification) || null, scanned: text(slide?.Date), original: text(slide?.SlideId),
+    software: text(await data("++VersionBytes"))?.replace(/\0+$/, ""),
+  });
+  const associated = [];
+  const images = db.tables.has("svscannedimagedataxpo") ? await (async () => { const all = new Map(); for await (const row of db.objects("SVScannedImageDataXPO")) all.set(row.OID, row.Image); return all; })() : new Map();
+  for (const [name, jpeg] of [["label", images.get(slide?.m_labelScan)], ["macro", images.get(slide?.m_overviewScan)], ["thumbnail", scan?.ThumbnailImage]])
+    if (jpeg instanceof Uint8Array && jpeg.length) associated.push([name, new Blob([jpeg], {type: "image/jpeg"})]);
+  return {width, height, mpp, metadata, associated, inferenceMpp: mpp, image: regionReader(drawRegion), drawRegion, source};
+}
+
+// ---- core/czi.js ----
+// Zeiss CZI: a file of segments. Its directory lists every subblock (a tile of one pyramid level, or of a scene's mosaic) with its place
+// on the slide, its stored size, compression and pixel type; the metadata XML gives the slide's size and scale, and attachments hold the
+// label, overview and thumbnail photos, as JPEGs or as CZIs of their own. Only the first channel, focal plane and time point are read.
+// The layout follows OpenSlide's zeiss reader
+const CZI_TILE_CACHE = 64;
+const CZI_PIXEL_TYPES = {0: "Gray8", 1: "Gray16", 3: "Bgr24", 4: "Bgr48", 9: "Bgra32"};
+const CZI_COMPRESSIONS = {0: "uncompressed", 1: "JPEG", 4: "JPEG XR", 5: "Zstandard", 6: "Zstandard"};
+const cziText = (view, at, length) => new TextDecoder().decode(new Uint8Array(view.buffer, view.byteOffset + at, length)).replace(/\0.*$/s, "");
+// the subblocks of the CZI that starts at `base` (another file's attachment may hold one), with their file positions made absolute
+async function readCZI(file, base) {
+  const read = async (offset, length) => new DataView(await file.slice(offset, offset + length).arrayBuffer());
+  const header = await read(base, 112);
+  if (cziText(header, 0, 16) !== "ZISRAWFILE") throw new Error("not a Zeiss CZI file");
+  const i64 = (view, at) => Number(view.getBigInt64(at, true));
+  const [directoryAt, metadataAt, attachmentsAt] = [i64(header, 84), i64(header, 92), i64(header, 104)];
+  const directoryHead = await read(base + directoryAt, 160);
+  if (cziText(directoryHead, 0, 16) !== "ZISRAWDIRECTORY") throw new Error("CZI file has no subblock directory");
+  const count = directoryHead.getInt32(32, true);
+  const directory = await read(base + directoryAt + 160, i64(directoryHead, 24) - 128);
+  const subblocks = [];
+  for (let i = 0, at = 0; i < count; i++) {
+    const dimensions = directory.getInt32(at + 28, true);
+    const block = {
+      pixelType: directory.getInt32(at + 2, true), position: base + i64(directory, at + 6), compression: directory.getInt32(at + 18, true),
+      entryLength: 32 + 20 * dimensions, x: 0, y: 0, width: 0, height: 0, downsample: 1, scene: 0, m: 0, other: false,
+    };
+    for (let d = 0, dim = at + 32; d < dimensions; d++, dim += 20) {
+      const [name, start, size, stored] = [cziText(directory, dim, 4), directory.getInt32(dim + 4, true), directory.getInt32(dim + 8, true), directory.getInt32(dim + 16, true)];
+      if (name === "X") Object.assign(block, {x: start, width: stored, downsample: Math.round(size / stored)});
+      else if (name === "Y") Object.assign(block, {y: start, height: stored});
+      else if (name === "S") block.scene = start;
+      else if (name === "M") block.m = start;
+      else if (start !== 0) block.other = true;  // another channel, focal plane, time point...
+    }
+    if (!block.other && block.width && block.height) subblocks.push(block);
+    at += 32 + 20 * dimensions;
+  }
+  return {base, subblocks, metadataAt: metadataAt && base + metadataAt, attachmentsAt: attachmentsAt && base + attachmentsAt};
+}
+let cziZstd = null;
+// a subblock's pixels as a bitmap
+async function decodeCZISubblock(file, block) {
+  const head = new DataView(await file.slice(block.position, block.position + 48).arrayBuffer());
+  const [metadataSize, dataSize] = [head.getInt32(32, true), Number(head.getBigInt64(40, true))];
+  const dataAt = block.position + 32 + Math.max(256, 16 + block.entryLength) + metadataSize;
+  let data = new Uint8Array(await file.slice(dataAt, dataAt + dataSize).arrayBuffer());
+  const {width, height, pixelType, compression} = block;
+  if (compression === 1) return createImageBitmap(new Blob([data], {type: "image/jpeg"}), {colorSpaceConversion: "none"});
+  if (compression === 4) return createImageBitmap(await decodeJPEGXR(data));
+  let hiLo = false;
+  if (compression === 6) {  // zstd with a header of 1 or 3 bytes; the third may say 16-bit samples are split into low and high halves
+    hiLo = data[0] === 3 && (data[2] & 1) === 1;
+    data = data.subarray(data[0]);
+  }
+  if (compression === 5 || compression === 6) {
+    cziZstd ??= GeoTIFF.getDecoder(50000, {});
+    data = new Uint8Array((await cziZstd).decodeBlock(data.slice().buffer));
+  } else if (compression !== 0) throw new Error(`CZI compression ${compression} is not supported`);
+  if (hiLo) {
+    const half = data.length >> 1, joined = new Uint8Array(data.length);
+    for (let i = 0; i < half; i++) [joined[2 * i], joined[2 * i + 1]] = [data[i], data[half + i]];
+    data = joined;
+  }
+  // samples to RGBA: BGR order, 16-bit samples to their high byte
+  const [samples, bytes] = {0: [1, 1], 1: [1, 2], 3: [3, 1], 4: [3, 2], 9: [4, 1]}[pixelType] ?? [0, 0];
+  if (!samples) throw new Error(`CZI pixel type ${pixelType} is not supported`);
+  const rgba = new Uint8ClampedArray(width * height * 4), high = bytes - 1;
+  for (let i = 0, at = 0; i < rgba.length; i += 4, at += samples * bytes) {
+    if (samples === 1) rgba[i] = rgba[i + 1] = rgba[i + 2] = data[at + high];
+    else [rgba[i], rgba[i + 1], rgba[i + 2]] = [data[at + 2 * bytes + high], data[at + bytes + high], data[at + high]];
+    rgba[i + 3] = 255;
+  }
+  return createImageBitmap(new ImageData(rgba, width, height));
+}
+async function openCZI(file) {
+  const czi = await readCZI(file, 0);
+  if (!czi.subblocks.length) throw new Error("CZI file has no image subblocks");
+  // the metadata: the slide's size, scale and scan
+  let xml = null;
+  if (czi.metadataAt) {
+    const head = new DataView(await file.slice(czi.metadataAt, czi.metadataAt + 40).arrayBuffer());
+    if (cziText(head, 0, 16) === "ZISRAWMETADATA") xml = xmlDocument(await file.slice(czi.metadataAt + 288, czi.metadataAt + 288 + head.getInt32(32, true)).text());
+  }
+  const image = xml?.querySelector("Metadata > Information > Image");
+  // tiles are placed from the top-left subblock, which may have negative coordinates; every scene shares the pyramid's common depth
+  const [minX, minY] = [Math.min(...czi.subblocks.map(block => block.x)), Math.min(...czi.subblocks.map(block => block.y))];
+  const width = Number(childText(image, ":scope > SizeX")) || Math.max(...czi.subblocks.filter(b => b.downsample === 1).map(b => b.x - minX + b.width));
+  const height = Number(childText(image, ":scope > SizeY")) || Math.max(...czi.subblocks.filter(b => b.downsample === 1).map(b => b.y - minY + b.height));
+  const deepest = new Map();
+  for (const block of czi.subblocks) deepest.set(block.scene, Math.max(deepest.get(block.scene) ?? 1, block.downsample));
+  const common = Math.min(...deepest.values());
+  const byDownsample = Object.groupBy(czi.subblocks.filter(block => block.downsample <= common), block => block.downsample);
+  const decoded = new Map();
+  const tile = block => {
+    let bitmap = decoded.get(block);
+    decoded.delete(block);
+    bitmap ??= decodeCZISubblock(file, block);
+    bitmap.catch(() => decoded.delete(block));
+    decoded.set(block, bitmap);
+    if (decoded.size > CZI_TILE_CACHE) decoded.delete(decoded.keys().next().value);
+    return bitmap;
+  };
+  const levels = Object.entries(byDownsample).map(([downsample, blocks]) => {
+    downsample = Number(downsample);
+    const [levelWidth, levelHeight] = [Math.floor(width / downsample), Math.floor(height / downsample)];
+    // tiles in a grid of cells, each listing the tiles that reach into it, for finding those under a region
+    const placed = blocks.map(block => ({block, left: (block.x - minX) / downsample, top: (block.y - minY) / downsample}))
+      .sort((a, b) => a.block.m - b.block.m);  // the highest M is frontmost
+    const cell = Math.max(...blocks.map(block => Math.max(block.width, block.height)));
+    const cells = new Map();
+    placed.forEach((tile, rank) => {
+      tile.rank = rank;
+      for (let cy = Math.floor(tile.top / cell); cy <= Math.floor((tile.top + tile.block.height) / cell); cy++)
+        for (let cx = Math.floor(tile.left / cell); cx <= Math.floor((tile.left + tile.block.width) / cell); cx++)
+          (cells.get(`${cx},${cy}`) ?? cells.set(`${cx},${cy}`, []).get(`${cx},${cy}`)).push(tile);
+    });
+    return {downsample, image: {
+      getWidth: () => levelWidth, getHeight: () => levelHeight,
+      async read(left, top, right, bottom) {
+        const found = new Set();
+        for (let cy = Math.floor(top / cell); cy <= Math.floor(bottom / cell); cy++)
+          for (let cx = Math.floor(left / cell); cx <= Math.floor(right / cell); cx++)
+            for (const tile of cells.get(`${cx},${cy}`) ?? [])
+              if (tile.left < right && tile.left + tile.block.width > left && tile.top < bottom && tile.top + tile.block.height > top) found.add(tile);
+        const tiles = [...found].sort((a, b) => a.rank - b.rank);
+        const bitmaps = await Promise.all(tiles.map(({block}) => tile(block)));
+        const canvas = new OffscreenCanvas(right - left, bottom - top), context = canvas.getContext("2d");
+        context.fillStyle = "white";
+        context.fillRect(0, 0, right - left, bottom - top);
+        tiles.forEach(({left: x, top: y}, i) => context.drawImage(bitmaps[i], x - left, y - top));
+        return canvas.transferToImageBitmap();
+      },
+    }};
+  }).sort((a, b) => a.downsample - b.downsample);
+  const {source, drawRegion} = pyramidSource(width, height, levels, readLevel);
+
+  const metres = Number(xml?.querySelector("Metadata > Scaling > Items > Distance[Id='X'] > Value")?.textContent);
+  const mpp = metres > 0 ? metres * 1e6 : null;
+  const objectiveId = image?.querySelector(":scope > ObjectiveSettings > ObjectiveRef")?.getAttribute("Id");
+  const objective = objectiveId && [...(xml.querySelectorAll("Metadata > Information > Instrument > Objectives > Objective") ?? [])].find(node => node.getAttribute("Id") === objectiveId);
+  const application = xml?.querySelector("Metadata > Information > Application");
+  const metadata = metadataRows({
+    format: ["Zeiss CZI", CZI_COMPRESSIONS[czi.subblocks[0].compression]].filter(Boolean).join(", "), width, height, mpp, levels: levels.length, bytes: file.size,
+    objective: Number(childText(objective, ":scope > NominalMagnification")) || null,
+    scanner: xml?.querySelector("Metadata > Information > Instrument > Microscopes > Microscope")?.getAttribute("Name"),
+    scanned: childText(xml, "Metadata > Information > Document > CreationDate") ?? childText(image, ":scope > AcquisitionDateAndTime"),
+    original: childText(xml, "Metadata > Information > Document > Name"),
+    software: [childText(application, ":scope > Name"), childText(application, ":scope > Version")].filter(Boolean).join(" "),
+  });
+  // the label, slide preview (macro) and thumbnail attachments
+  const associated = [];
+  if (czi.attachmentsAt) {
+    const head = new DataView(await file.slice(czi.attachmentsAt, czi.attachmentsAt + 288).arrayBuffer());
+    if (cziText(head, 0, 16) === "ZISRAWATTDIR") {
+      const count = head.getInt32(32, true);
+      const entries = new DataView(await file.slice(czi.attachmentsAt + 288, czi.attachmentsAt + 288 + 128 * count).arrayBuffer());
+      for (let i = 0; i < count; i++) {
+        const at = i * 128, name = {Label: "label", SlidePreview: "macro", Thumbnail: "thumbnail"}[cziText(entries, at + 48, 80)];
+        if (!name || associated.some(([known]) => known === name)) continue;
+        const segment = Number(entries.getBigInt64(at + 12, true)), type = cziText(entries, at + 40, 8);
+        try {
+          const segmentHead = new DataView(await file.slice(segment, segment + 48).arrayBuffer());
+          const dataAt = segment + 288, size = segmentHead.getInt32(32, true);
+          if (type === "JPG") associated.push([name, file.slice(dataAt, dataAt + size, "image/jpeg")]);
+          else if (type === "CZI") {
+            const embedded = await readCZI(file, dataAt);
+            const bitmap = await decodeCZISubblock(file, embedded.subblocks[0]);
+            const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+            canvas.getContext("2d").drawImage(bitmap, 0, 0);
+            bitmap.close();
+            associated.push([name, await canvas.convertToBlob({type: "image/png"})]);
+          }
+        } catch {}  // a photo that cannot be read is left out
+      }
+    }
+  }
+  return {width, height, mpp, metadata, associated, inferenceMpp: mpp, image: regionReader(drawRegion), drawRegion, source};
+}
+
+// ---- core/vsi.js ----
+// Olympus/Evident VSI (cellSens, VS120, VS200): the .vsi file is a TIFF holding small photos and a tree of tags describing each
+// pyramid (its name, size, tile origin, px size and objective); the pyramids' tiles are in _name_/stackN/frame_t.ets files, each a
+// table of chunks, one tile of one level each, in JPEG, JPEG 2000, PNG, BMP or raw. The layout follows Bio-Formats' cellSens reader
+const VSI_COMPRESSIONS = {0: "uncompressed", 2: "JPEG", 3: "JPEG 2000", 8: "PNG", 9: "BMP"};
+const VSI_TILE_CACHE = 64;
+const isVSI = name => /\.vsi$/i.test(name);
+// the pyramids the tag tree describes, in order of their metadata blocks
+function vsiPyramids(view) {
+  const pyramids = [];
+  let index = -1, previous = 0;
+  const utf16 = (at, length) => new TextDecoder("utf-16le").decode(new Uint8Array(view.buffer, view.byteOffset + at, length)).replace(/\0.*$/s, "");
+  // a tag container: a 24-byte header, then fields linked by offsets; a field may hold a container of its own. Returns where reading stopped
+  function readTags(start, depth) {
+    if (depth > 64 || start + 24 >= view.byteLength) return view.byteLength;
+    const fieldsAt = start + Number(view.getBigInt64(start + 8, true)), count = view.getInt32(start + 16, true) & 0xfffffff;
+    for (let i = 0, at = fieldsAt; i < count; i++) {
+      if (at < 0 || at + 16 >= view.byteLength) break;
+      const fieldType = view.getInt32(at, true), tag = view.getInt32(at + 4, true), next = view.getUint32(at + 8, true), size = view.getInt32(at + 12, true);
+      const [extraTag, extended, inline] = [(fieldType >>> 27) & 1, (fieldType >>> 28) & 1, (fieldType >>> 30) & 1];
+      const type = fieldType & 0xffffff;
+      let data = at + 16 + (extraTag ? 4 : 0);
+      if (tag < 0) return inline ? data : data + size;
+      if (tag === 2018 && previous === 2002) index++;  // external file properties after an image frame volume: the next pyramid
+      else if (tag === 2109 || tag === 2062) index = -1;  // document or slide properties
+      previous = tag;
+      while (index >= pyramids.length) pyramids.push({});
+      const pyramid = pyramids[index];
+      if (extended && type === 0) {  // a new volume: containers one after another
+        for (const end = data + size; data < end && data < view.byteLength;) {
+          const stop = readTags(data, depth + 1);
+          if (stop <= data) break;
+          data = stop;
+        }
+      } else if (extended && (type === 1 || type === 2)) readTags(data, depth + 1);
+      else if (!inline && size > 0 && pyramid && data + size <= view.byteLength) {
+        if (tag === 2053 && size >= 16 && pyramid.width === undefined) [pyramid.width, pyramid.height] = [view.getInt32(data + 8, true), view.getInt32(data + 12, true)];
+        else if (tag === 2410 && size >= 8) [pyramid.originX, pyramid.originY] = [view.getInt32(data, true), view.getInt32(data + 4, true)];
+        else if (tag === 2019 && size >= 8 && pyramid.mpp === undefined) pyramid.mpp = view.getFloat64(data, true);
+        else if (tag === 120060 && size >= 8) pyramid.objective = view.getFloat64(data, true);
+        else if (tag === 2030 && type === 8192 && pyramid.name === undefined) pyramid.name = utf16(data, size);
+      }
+      if (next === 0 || tag === -494804095) return start + size + 32;
+      at = start + next;
+    }
+    return view.byteLength;
+  }
+  readTags(8, 0);
+  return pyramids;
+}
+// an ETS file's tile format and the chunk table of its first plane, by level
+async function readETS(file) {
+  const read = async (offset, length) => new DataView(await file.slice(offset, offset + length).arrayBuffer());
+  const head = await read(0, 64);
+  if (cziText(head, 0, 4) !== "SIS") throw new Error(`${file.name} is not an ETS file`);
+  const dimensions = head.getInt32(12, true), extraAt = Number(head.getBigInt64(16, true));
+  const chunksAt = Number(head.getBigInt64(32, true)), chunkCount = head.getInt32(40, true);
+  const extra = await read(extraAt, 156);
+  if (cziText(extra, 0, 4) !== "ETS") throw new Error(`${file.name} is not an ETS file`);
+  const [pixelType, channels, , compression, , tileWidth, tileHeight] = Array.from({length: 7}, (_, i) => extra.getInt32(8 + 4 * i, true));
+  const background = [0, 1, 2].map(i => extra.getUint8(108 + Math.min(i, channels - 1)));
+  const [bgr, pyramid] = [extra.getInt32(148, true) === 1, extra.getInt32(152, true) !== 0];
+  if (pixelType !== 2) throw new Error("only 8-bit VSI slides are supported");  // unsigned bytes
+  const step = 4 + 4 * dimensions + 16, table = await read(chunksAt, step * chunkCount);
+  const levels = [];
+  for (let i = 0, at = 0; i < chunkCount; i++, at += step) {
+    const coordinates = Array.from({length: dimensions}, (_, d) => table.getInt32(at + 4 + 4 * d, true));
+    const level = pyramid ? coordinates.at(-1) : 0;
+    if (coordinates.slice(2, pyramid ? -1 : undefined).some(Boolean)) continue;  // another focal plane, channel or time point
+    const offset = Number(table.getBigInt64(at + 4 + 4 * dimensions, true)), length = table.getInt32(at + 12 + 4 * dimensions, true);
+    const tiles = levels[level] ??= {columns: 0, rows: 0, tiles: new Map()};
+    tiles.columns = Math.max(tiles.columns, coordinates[0] + 1);
+    tiles.rows = Math.max(tiles.rows, coordinates[1] + 1);
+    tiles.tiles.set(`${coordinates[0]},${coordinates[1]}`, [offset, length]);
+  }
+  return {file, channels, compression, tileWidth, tileHeight, background, bgr, levels};
+}
+async function decodeVSITile(ets, [offset, length]) {
+  const bytes = new Uint8Array(await ets.file.slice(offset, offset + length).arrayBuffer());
+  const {compression, tileWidth, tileHeight, channels, bgr} = ets;
+  if (compression === 2) return createImageBitmap(new Blob([bytes], {type: "image/jpeg"}), {colorSpaceConversion: "none"});
+  if (compression === 8 || compression === 9) return createImageBitmap(new Blob([bytes], {type: compression === 8 ? "image/png" : "image/bmp"}));
+  let pixels = bytes, [width, height, samples] = [tileWidth, tileHeight, channels];
+  if (compression === 3) {
+    ({pixels, width, height, samples} = await decodeJPEG2000(bytes));
+  } else if (compression !== 0) throw new Error(`VSI compression ${compression} is not supported`);
+  const rgba = new Uint8ClampedArray(width * height * 4);
+  const [r, b] = bgr ? [2, 0] : [0, 2];
+  for (let i = 0, at = 0; i < rgba.length; i += 4, at += samples) {
+    if (samples < 3) rgba[i] = rgba[i + 1] = rgba[i + 2] = pixels[at];
+    else [rgba[i], rgba[i + 1], rgba[i + 2]] = [pixels[at + r], pixels[at + 1], pixels[at + b]];
+    rgba[i + 3] = 255;
+  }
+  return createImageBitmap(new ImageData(rgba, width, height));
+}
+// a pyramid's levels: level n is 2^n times smaller, its tiles placed on a grid shifted by the tile origin, on the background colour
+function vsiLevels(ets, pyramid) {
+  const decoded = new Map(), [width, height] = [pyramid.width, pyramid.height];
+  const tile = chunk => {
+    let bitmap = decoded.get(chunk);
+    decoded.delete(chunk);
+    bitmap ??= decodeVSITile(ets, chunk);
+    bitmap.catch(() => decoded.delete(chunk));
+    decoded.set(chunk, bitmap);
+    if (decoded.size > VSI_TILE_CACHE) decoded.delete(decoded.keys().next().value);
+    return bitmap;
+  };
+  return ets.levels.map((grid, level) => {
+    const downsample = 2 ** level, [tw, th] = [ets.tileWidth, ets.tileHeight];
+    const [dx, dy] = [Math.trunc((pyramid.originX ?? 0) / downsample), Math.trunc((pyramid.originY ?? 0) / downsample)];
+    const [levelWidth, levelHeight] = [Math.max(1, Math.floor(width / downsample)), Math.max(1, Math.floor(height / downsample))];
+    return grid && {downsample, image: {
+      getWidth: () => levelWidth, getHeight: () => levelHeight,
+      async read(left, top, right, bottom) {
+        const canvas = new OffscreenCanvas(right - left, bottom - top), context = canvas.getContext("2d");
+        context.fillStyle = `rgb(${ets.background.join(",")})`;
+        context.fillRect(0, 0, right - left, bottom - top);
+        const places = [];
+        for (let row = Math.max(0, Math.floor((top - dy) / th)); row <= Math.min(grid.rows - 1, Math.floor((bottom - 1 - dy) / th)); row++)
+          for (let column = Math.max(0, Math.floor((left - dx) / tw)); column <= Math.min(grid.columns - 1, Math.floor((right - 1 - dx) / tw)); column++) {
+            const chunk = grid.tiles.get(`${column},${row}`);
+            if (chunk) places.push([tile(chunk), column * tw + dx - left, row * th + dy - top]);
+          }
+        for (const [bitmap, x, y] of places) context.drawImage(await bitmap, x, y);
+        return canvas.transferToImageBitmap();
+      },
+    }};
+  }).filter(Boolean);
+}
+async function openVSI(vsi, stacks) {
+  if (!stacks.length) throw new Error(`a VSI slide is a folder: use Open folder on the folder holding ${vsi.name} and its _${slideName(vsi)}_ folder`);
+  const pyramids = vsiPyramids(new DataView(await vsi.arrayBuffer())).filter(pyramid => pyramid.width > 0 && pyramid.height > 0);
+  // each ETS file belongs to the pyramid whose size its level 0 tiles cover, as Bio-Formats matches them, else to the next one in order
+  const found = [], taken = new Set();
+  for (const [index, [, file]] of stacks.entries()) {
+    const ets = await readETS(file);
+    if (!ets.levels[0]) continue;
+    const [coveredWidth, coveredHeight] = [ets.levels[0].columns * ets.tileWidth, ets.levels[0].rows * ets.tileHeight];
+    const fits = pyramid => !taken.has(pyramid) && pyramid.width <= coveredWidth && pyramid.width >= coveredWidth - ets.tileWidth
+      && pyramid.height <= coveredHeight && pyramid.height >= coveredHeight - ets.tileHeight;
+    const pyramid = pyramids.find(fits) ?? (pyramids[index] && !taken.has(pyramids[index]) ? pyramids[index] : null);
+    if (!pyramid) continue;
+    taken.add(pyramid);
+    found.push({ets, pyramid});
+  }
+  // the slide is the largest pyramid that is not the overview photo of the whole glass
+  const isOverview = ({pyramid}) => /^overview$/i.test(pyramid.name ?? "");
+  const main = found.filter(item => !isOverview(item)).sort((a, b) => b.pyramid.width * b.pyramid.height - a.pyramid.width * a.pyramid.height)[0];
+  if (!main) throw new Error(`no slide image found in ${vsi.name}'s ETS files`);
+  const {ets, pyramid: {width, height, mpp: pyramidMpp, objective}} = main;
+  const levels = vsiLevels(ets, main.pyramid);
+  const {source, drawRegion} = pyramidSource(width, height, levels, readLevel);
+  const mpp = pyramidMpp > 0 ? pyramidMpp : null;
+  const metadata = metadataRows({
+    format: ["Olympus VSI", VSI_COMPRESSIONS[ets.compression]].filter(Boolean).join(", "), width, height, mpp, levels: levels.length,
+    bytes: vsi.size + stacks.reduce((sum, [, file]) => sum + file.size, 0), objective: objective || null,
+  });
+  // the overview pyramid, at its first level no larger than a photo, as the macro; the .vsi file's first TIFF photo as the thumbnail
+  const associated = [];
+  const overview = found.find(isOverview);
+  if (overview) try {
+    const overviewLevels = vsiLevels(overview.ets, overview.pyramid);
+    const {image} = overviewLevels.find(({image}) => Math.max(image.getWidth(), image.getHeight()) <= 2048) ?? overviewLevels.at(-1);
+    const bitmap = await image.read(0, 0, image.getWidth(), image.getHeight());
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    canvas.getContext("2d").drawImage(bitmap, 0, 0);
+    bitmap.close();
+    associated.push(["macro", await canvas.convertToBlob({type: "image/png"})]);
+  } catch {}  // a photo that cannot be read is left out
+  try {
+    const tiff = await GeoTIFF.fromBlob(vsi);
+    associated.push(["thumbnail", await imageBlob(await tiff.getImage(0))]);
+  } catch {}
+  return {width, height, mpp, metadata, associated, inferenceMpp: mpp, image: regionReader(drawRegion), drawRegion, source};
+}
+
 // ---- core/slides.js ----
-// a slide entry is {name, file} or {name, mrxs}; it is listed at once, and read when first shown, which adds what its reader returns:
+// a slide entry is {name} with what its kind is read from: {file} (TIFF-like single files), {mrxs}, {dicom}, {vms, index} or {vsi, stacks}.
+// It is listed at once, and read when first shown, which adds what its reader returns:
 // {width, height, mpp, metadata, associated, background, source, drawRegion, ...}
-const isTIFF = name => /\.(tiff?|btf|tf8|svs)$/i.test(name);
+const isTIFF = name => /\.(tiff?|btf|tf8|svs|ndpi|scn|bif|svslide|czi)$/i.test(name);  // TIFF-like single files
 const slideName = file => file.name.replace(/\.[^.]+$/, "").replace(/\.ome$/i, "");
-const openEntry = entry => entry.opening ??= (entry.mrxs ? openMRXS(entry.mrxs) : openTIFF(entry.file)).then(opened => Object.assign(entry, opened));
+const fileReader = name => /\.ndpi$/i.test(name) ? openNDPI : /\.svslide$/i.test(name) ? openSakura : /\.czi$/i.test(name) ? openCZI : openTIFF;
+const read = entry => entry.vsi ? openVSI(entry.vsi, entry.stacks) : entry.mrxs ? openMRXS(entry.mrxs) : entry.dicom ? openDICOM(entry.dicom)
+  : entry.vms ? openVMS(entry.vms, entry.index) : fileReader(entry.file.name)(entry.file);
+const openEntry = entry => entry.opening ??= read(entry).then(opened => Object.assign(entry, opened));
+
 // an MRXS slide is the folder holding Slidedat.ini, named after it; the .mrxs file beside that folder is not needed
 const hasSlidedat = files => files.some(file => file.name.toLowerCase() === "slidedat.ini");
 const mrxsEntry = (name, files) => ({name, mrxs: new Map(files.map(file => [file.name.toLowerCase(), file]))});
+// a DICOM slide is the folder holding its .dcm files, named after it
+const isDICOM = name => /\.dcm$/i.test(name);
+const dicomEntry = (name, files) => ({name, dicom: files.filter(file => isDICOM(file.name))});
+// a Hamamatsu VMS or VMU slide is its index file and the images it names, in one folder
+const isVMS = name => /\.(vms|vmu)$/i.test(name);
+const vmsEntry = (index, files) => ({name: slideName(index), index, vms: new Map(files.map(file => [file.name.toLowerCase(), file]))});
+// the slide a folder's own files make, if any: MRXS (Slidedat.ini), Hamamatsu VMS/VMU (an index file) or DICOM (.dcm files)
+const folderSlide = (name, files) => hasSlidedat(files) ? mrxsEntry(name, files) : files.some(file => isVMS(file.name)) ? vmsEntry(files.find(file => isVMS(file.name)), files)
+  : files.some(file => isDICOM(file.name)) ? dicomEntry(name, files) : null;
 
-// the files directly inside a folder, given as a handle (Chrome's pickers and drops) or as an entry (drops elsewhere)
+// files picked or dropped on their own, as slide entries: each TIFF-like file and .vsi file is one; DICOM files are one slide,
+// named for what their names share, and so are a VMS or VMU slide's. `known` are entries found already, whose .vsi files are theirs
+function looseSlides(files, known = [], inFolder = false) {
+  const tiffs = files.filter(file => isTIFF(file.name)).map(file => ({name: slideName(file), file}));
+  const vsis = files.filter(file => isVSI(file.name) && !known.some(entry => entry.vsi === file)).map(vsi => ({name: slideName(vsi), vsi, stacks: []}));
+  return [...tiffs, ...(inFolder ? [] : looseSeries(files)), ...vsis];
+}
+function looseSeries(files) {
+  if (files.some(file => isVMS(file.name))) return files.filter(file => isVMS(file.name)).map(index => vmsEntry(index, files));  // a VMS slide's files, picked together
+  const names = files.filter(file => isDICOM(file.name)).map(slideName);
+  if (!names.length) return [];
+  let shared = names[0];
+  for (const name of names) while (!name.startsWith(shared)) shared = shared.slice(0, -1);
+  return [dicomEntry(shared.replace(/[\s._-]+$/, "") || names[0], files)];
+}
+const isLooseSlide = name => isTIFF(name) || isDICOM(name) || isVMS(name) || isVSI(name);
+
+// a folder is {name, files(), folders()}, whether read through a handle (Chrome's pickers and drops), an entry (drops elsewhere)
+// or the paths of files picked with a folder input
 const handleFiles = async folder => { const files = []; for await (const entry of folder.values()) if (entry.kind === "file") files.push(await entry.getFile()); return files; };
+const handleFolder = handle => ({
+  name: handle.name, files: () => handleFiles(handle),
+  async folders() { const found = []; for await (const inner of handle.values()) if (inner.kind === "directory") found.push(handleFolder(inner)); return found; },
+});
 const entryFile = entry => new Promise((resolve, reject) => entry.file(resolve, reject));
 async function folderEntries(folder) {
   const reader = folder.createReader(), entries = [];
   for (let batch; (batch = await new Promise((resolve, reject) => reader.readEntries(resolve, reject))).length;) entries.push(...batch);
   return entries;
 }
-const folderFiles = async folder => Promise.all((await folderEntries(folder)).filter(entry => entry.isFile).map(entryFile));
-const holdsSlidedat = folder => folder.getFileHandle("Slidedat.ini").then(() => true, () => false);
+const entryFolder = entry => ({
+  name: entry.name,
+  files: async () => Promise.all((await folderEntries(entry)).filter(inner => inner.isFile).map(entryFile)),
+  folders: async () => (await folderEntries(entry)).filter(inner => inner.isDirectory).map(entryFolder),
+});
+// the folder at `path` among files picked with their relative paths
+const pathFolder = (files, path) => ({
+  name: path.split("/").pop(),
+  files: async () => files.filter(file => file.webkitRelativePath === `${path}/${file.name}`),
+  folders: async () => [...new Set(files.map(file => file.webkitRelativePath).filter(relative => relative.startsWith(`${path}/`))
+    .map(relative => relative.slice(path.length + 1).split("/")).filter(parts => parts.length > 1).map(([name]) => name))].map(name => pathFolder(files, `${path}/${name}`)),
+});
 
-// a picked folder's slide files and MRXS slides: itself if it is an MRXS folder, and those directly inside it
-async function pickedFolder(folder) {
-  const [files, mrxs] = [[], []];
-  for await (const entry of folder.values()) {
-    if (entry.kind === "file" && /\.(tiff?|btf|tf8|svs|mrxs)$/i.test(entry.name) || entry.name.toLowerCase() === "slidedat.ini") files.push(await entry.getFile());
-    else if (entry.kind === "directory" && await holdsSlidedat(entry)) mrxs.push(mrxsEntry(entry.name, await handleFiles(entry)));
-  }
-  if (hasSlidedat(files)) mrxs.push(mrxsEntry(folder.name, await handleFiles(folder)));  // the MRXS folder itself was picked
-  return {name: folder.name, files, mrxs};
-}
-// the same from a folder input's files, which come with their paths
-function inputFolder(files) {
-  const folderOf = file => file.webkitRelativePath.split("/").slice(0, -1).join("/");
-  const mrxs = Object.entries(Object.groupBy(files, folderOf)).filter(([, files]) => hasSlidedat(files)).map(([folder, files]) => mrxsEntry(folder.split("/").pop(), files));
-  return {name: files[0].webkitRelativePath.split("/")[0], files, mrxs};
-}
-// a dropped folder's files and MRXS slides, read through its handle where there is one: on a page opened from a file Chrome refuses the older entry API
-async function droppedFolder(handle, entry) {
-  if (handle?.kind !== "directory") {
-    const files = await folderFiles(entry);
-    if (hasSlidedat(files)) return {name: entry.name, files, mrxs: [mrxsEntry(entry.name, files)]};
-    const mrxs = [];
-    for (const inner of await folderEntries(entry)) {
-      if (!inner.isDirectory) continue;
-      const innerFiles = await folderFiles(inner);
-      if (hasSlidedat(innerFiles)) mrxs.push(mrxsEntry(inner.name, innerFiles));
+// a folder's VSI slides: its .vsi files, each with the frame_*.ets files in its _name_/stack* folders (sorted by name, as Bio-Formats lists them)
+async function vsiSlides(folder, files) {
+  const indexes = files.filter(file => isVSI(file.name));
+  if (!indexes.length) return [];
+  const folders = await folder.folders();
+  return Promise.all(indexes.map(async vsi => {
+    const pixels = folders.find(inner => inner.name === `_${slideName(vsi)}_`), stacks = [];
+    for (const stack of pixels ? (await pixels.folders()).sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0) : []) {
+      const frame = (await stack.files()).find(file => /^frame_.*\.ets$/i.test(file.name));
+      if (frame) stacks.push([stack.name, frame]);
     }
-    return {name: entry.name, files, mrxs};
+    return {name: slideName(vsi), vsi, stacks};
+  }));
+}
+
+// what a picked or dropped folder holds: its files, and the slides that are folders or need them, {name, files, entries}:
+// the folder itself if its files make a slide, its VSI slides, and the same of the folders directly inside it
+async function folderSlides(folder) {
+  const files = await folder.files();
+  const entries = [folderSlide(folder.name, files), ...await vsiSlides(folder, files)];
+  for (const inner of await folder.folders()) {
+    const innerFiles = await inner.files();
+    entries.push(folderSlide(inner.name, innerFiles), ...await vsiSlides(inner, innerFiles));
   }
-  const files = await handleFiles(handle);
-  if (hasSlidedat(files)) return {name: handle.name, files, mrxs: [mrxsEntry(handle.name, files)]};
-  const mrxs = [];
-  for await (const inner of handle.values())
-    if (inner.kind === "directory" && await holdsSlidedat(inner)) mrxs.push(mrxsEntry(inner.name, await handleFiles(inner)));
-  return {name: handle.name, files, mrxs};
+  return {name: folder.name, files, entries: entries.filter(Boolean)};
+}
+// the same from a folder input's files, which come with their paths: every folder among them is looked at, however deep
+async function inputFolderSlides(files) {
+  const folderOf = file => file.webkitRelativePath.split("/").slice(0, -1).join("/");
+  const groups = Object.entries(Object.groupBy(files, folderOf));
+  const entries = groups.map(([path, inner]) => folderSlide(path.split("/").pop(), inner)).filter(Boolean);
+  for (const [path, inner] of groups) entries.push(...await vsiSlides(pathFolder(files, path), inner));
+  return {name: files[0].webkitRelativePath.split("/")[0], files, entries};
 }
 
 // ---- core/scope.js ----
@@ -1966,11 +3541,11 @@ function closeSlide(entry) {
 }
 
 // `from` names the folder or file the files came from, for the note when none of them is a slide
-function addSlideFiles(files, from, mrxsEntries = [], pane = app.activePane) {
-  const added = [...files.filter(file => isTIFF(file.name)).map(file => ({name: slideName(file), file})), ...mrxsEntries];
+function addSlideFiles(files, from, entries = [], pane = app.activePane) {
+  const added = [...looseSlides(files, entries, !!from), ...entries];
   if (!added.length) {
     const mrxs = files.find(file => /\.mrxs$/i.test(file.name));
-    pane.setLoading(from || mrxs ? (mrxs ? `an MRXS slide is a folder: use Open folder on the folder holding ${mrxs.name} and its ${slideName(mrxs)} folder` : `no TIFF, SVS or MRXS slides in ${from}`) : "");
+    pane.setLoading(from || mrxs ? (mrxs ? `an MRXS slide is a folder: use Open folder on the folder holding ${mrxs.name} and its ${slideName(mrxs)} folder` : `no TIFF, SVS, NDPI, SCN, BIF, SVSlide, CZI, VSI, MRXS, VMS, VMU or DICOM slides in ${from}`) : "");
     return;
   }
   for (const entry of added) {
@@ -1995,18 +3570,18 @@ $("slide-file").addEventListener("change", () => {
 async function openFolder() {
   if (!window.showDirectoryPicker) return $("slide-folder").click();
   try {
-    const folder = await pickedFolder(await showDirectoryPicker());
-    addSlideFiles(folder.files, folder.name, folder.mrxs);
+    const folder = await folderSlides(handleFolder(await showDirectoryPicker()));
+    addSlideFiles(folder.files, folder.name, folder.entries);
   } catch (error) {
     if (error.name !== "AbortError") $("slide-folder").click();
   }
 }
-$("slide-folder").addEventListener("change", () => {
+$("slide-folder").addEventListener("change", async () => {
   const files = [...$("slide-folder").files];
   $("slide-folder").value = "";
   if (!files.length) return;
-  const folder = inputFolder(files);
-  addSlideFiles(folder.files, folder.name, folder.mrxs);
+  const folder = await inputFolderSlides(files);
+  addSlideFiles(folder.files, folder.name, folder.entries);
 });
 
 // drag and drop: slide files, folders of slides, or MRXS folders, into the pane they are dropped on
@@ -2021,19 +3596,20 @@ window.addEventListener("drop", async event => {
   const pane = paneAt(event.clientX, event.clientY);
   // every item must be read before the first await, after which the drop data is gone
   const dropped = [...event.dataTransfer.items].map(item => [item.getAsFileSystemHandle?.().catch(() => null), item.webkitGetAsEntry?.(), item.getAsFile()]);
-  const isSlide = ([, , file]) => file && isTIFF(file.name);
+  const isSlide = ([, , file]) => file && isLooseSlide(file.name);
   const withFolders = dropped.some(([, entry]) => entry?.isDirectory);
   // slides first, so what is dropped with a slide lands on it
   const files = dropped.filter(isSlide).map(([, , file]) => file);
   if (files.length) await addSlideFiles(files, undefined, [], pane);
   for (const [handlePromise, entry, file] of dropped.filter(item => !isSlide(item))) {
     const handle = await handlePromise;
-    const folder = entry?.isDirectory ? await droppedFolder(handle, entry) : null;
+    // a dropped folder is read through its handle where there is one: on a page opened from a file Chrome refuses the older entry API
+    const folder = entry?.isDirectory ? await folderSlides(handle?.kind === "directory" ? handleFolder(handle) : entryFolder(entry)) : null;
     const taken = async () => { for (const take of hooks.dropped) if (await take({handle, folder, file}, pane)) return true; return false; };
-    if (folder && (folder.files.some(file => isTIFF(file.name)) || folder.mrxs.length)) addSlideFiles(folder.files, folder.name, folder.mrxs, pane);
+    if (folder && (folder.files.some(file => isLooseSlide(file.name)) || folder.entries.length)) addSlideFiles(folder.files, folder.name, folder.entries, pane);
     else if (file && /\.mrxs$/i.test(file.name)) { if (!withFolders) addSlideFiles([file], file.name, [], pane); }  // else its folder was dropped with it
     else if (await taken()) continue;
-    else if (folder) addSlideFiles(folder.files, folder.name, folder.mrxs, pane);
+    else if (folder) addSlideFiles(folder.files, folder.name, folder.entries, pane);
     else if (file && !withFolders) addSlideFiles([file], file.name, [], pane);
   }
 });

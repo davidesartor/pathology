@@ -6,10 +6,10 @@
     <div class="tabs" data-part="tabs" role="tablist" hidden></div>
     <button data-part="split" title="a second pane on the right, with its own slide, view and tools">Side by side</button>
     <button data-part="link" title="pan, zoom, rotate and flip both panes together">Link views</button>
-    <button data-part="open-slide" title="TIFF or SVS slides on this computer; they are read in place, never uploaded. For MRXS, use Open folder">Open slide</button>
-    <button data-part="open-slide-folder" title="every TIFF, SVS or MRXS slide in a folder, listed at once; each is read when picked. An MRXS slide is the folder beside its .mrxs file">Open folder</button>
+    <button data-part="open-slide" title="TIFF (including Philips), SVS, NDPI, SCN, BIF, SVSlide or CZI slides, or a DICOM slide's .dcm files, on this computer; they are read in place, never uploaded. For MRXS, use Open folder">Open slide</button>
+    <button data-part="open-slide-folder" title="every TIFF, SVS, NDPI, SCN, BIF, SVSlide, CZI, VSI, MRXS, VMS, VMU or DICOM slide in a folder, listed at once; each is read when picked. An MRXS slide is the folder beside its .mrxs file, a VSI slide its .vsi file and the _name_ folder beside it, a DICOM slide the folder of its .dcm files">Open folder</button>
   </div>
-  <p class="no-slides hud box" data-part="no-slides" hidden>Open a slide (.tiff, .svs, or an .mrxs folder) to start, or drop {{include droppable.html}} anywhere.</p>
+  <p class="no-slides hud box" data-part="no-slides" hidden>Open a slide (.tiff, .svs, .ndpi, .scn, .bif, .svslide, .czi, or an .mrxs, VMS or DICOM folder) to start, or drop {{include droppable.html}} anywhere.</p>
   <p class="loading hud box" data-part="loading" hidden></p>
 {{include pane-extras.html}}
 {{include tools.html}}

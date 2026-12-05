@@ -8,7 +8,7 @@ from playwright.sync_api import Page
 
 from conftest import ROOT, PAGES, SIZE, TILE, open_files, open_folder, pointer_at, read_level, read_tile, set_view, settle, wait_for
 
-ALLOWED = re.compile(r"https://cdn\.jsdelivr\.net/npm/(openseadragon@5\.0\.1|geotiff@3\.0\.5|@cornerstonejs/codec-openjpeg@1\.3\.6|onnxruntime-web@1\.30\.0)/")
+ALLOWED = re.compile(r"https://cdn\.jsdelivr\.net/npm/(openseadragon@5\.0\.1|geotiff@3\.0\.5|@cornerstonejs/codec-openjpeg@1\.3\.6|onnxruntime-web@1\.30\.0|jpegxr@0\.3\.0|@jsquash/jxl@1\.3\.0)/")
 
 
 @pytest.mark.parametrize("name", ["ome_zlib", "pages_lzw"])
@@ -21,6 +21,191 @@ def test_tiff_tiles_are_exact(app: Page, tiffs, name):
         for x, y in {(0, 0), (columns // 2, rows // 2), (columns - 1, rows - 1)}:  # the last is clipped by the slide's edge
             got = read_tile(app, downsample, x, y)
             np.testing.assert_array_equal(got[..., :3], level[y * TILE:(y + 1) * TILE, x * TILE:(x + 1) * TILE], err_msg=f"1/{downsample} tile {x},{y}")
+
+
+@pytest.mark.parametrize("name", ["zstd", "webp", "jpegxl", "jpegxr", "jpeg2000"])
+def test_tiff_codecs(app: Page, codec_tiffs, name):
+    """Zstandard, WebP, JPEG XL, JPEG XR and JPEG 2000 tiles decode to their exact pixels."""
+    path, levels = codec_tiffs[name]
+    open_files(app, path)
+    for downsample, level in zip([1, 2], levels):
+        got = read_tile(app, downsample, 0, 0)
+        np.testing.assert_array_equal(got[..., :3], level[:TILE, :TILE], err_msg=f"1/{downsample}")
+
+
+def test_ycbcr_jpeg_tiles_are_converted_to_rgb(app: Page, tiffs):
+    """JPEG tiles tagged YCbCr, as some SVS and other TIFFs store them, show their colours, not their raw components (which look red)."""
+    path, _ = tiffs["pages_jpeg"]
+    reference = openslide.OpenSlide(path)
+    open_files(app, path)
+    for level, downsample in enumerate([1, 2]):
+        for x, y in [(0, 0), (3, 2)]:
+            got = read_tile(app, downsample, x, y)[..., :3].astype(int)
+            want = np.asarray(reference.read_region((x * TILE * downsample, y * TILE * downsample), level, got.shape[1::-1]))[..., :3].astype(int)
+            assert np.abs(got - want).mean() < 1.5, f"1/{downsample} tile {x},{y}"  # chroma is upsampled a little differently
+
+
+def assert_tiles_match_openslide(page: Page, reference: openslide.OpenSlide, tolerance: float, most: int = 12):
+    """Up to `most` screen tiles per OpenSlide level, spread over it, against OpenSlide's pixels (transparent read as white).
+
+    JPEG chroma is upsampled differently by geotiff.js and libjpeg, so colours may differ by `tolerance` on average; brightness
+    still has to agree within half a level."""
+    for level, ((width, height), downsample) in enumerate(zip(reference.level_dimensions, reference.level_downsamples)):
+        downsample = round(downsample)
+        tiles = [(x, y) for y in range(-(-height // TILE)) for x in range(-(-width // TILE))]
+        for x, y in tiles[::max(1, -(-len(tiles) // most))]:
+            got = read_tile(page, downsample, x, y)[..., :3].astype(int)
+            want = np.asarray(reference.read_region((x * TILE * downsample, y * TILE * downsample), level, got.shape[1::-1])).astype(int)
+            want = want[..., :3] * want[..., 3:] // 255 + 255 - want[..., 3:]
+            difference = np.abs(got - want).mean()
+            luma = np.abs((got - want) @ [0.299, 0.587, 0.114]).mean()
+            assert difference <= tolerance and luma <= max(tolerance, 0.5), f"1/{downsample} tile {x},{y}: mean difference {difference:.2f}, in brightness {luma:.2f}"
+
+
+@pytest.mark.parametrize("name, tolerance, scanner", [("philips", 3, "Philips TIFF"), ("leica", 3, "Leica SCN"), ("ventana", 0, "Ventana BIF")])
+def test_vendor_tiffs_match_openslide(app: Page, vendor_tiffs, name, tolerance, scanner):
+    """Philips, Leica and Ventana slides read as OpenSlide reads them: levels scaled, regions placed and camera tiles joined as their XML
+    says, with the same label and macro photos. JPEG tiles may differ by how chroma is upsampled; Ventana's lossless ones match."""
+    path = vendor_tiffs[name]
+    reference = openslide.OpenSlide(path)
+    open_files(app, path)
+    assert app.evaluate("[slide.width, slide.height, slide.mpp]") == [*reference.dimensions, pytest.approx(float(reference.properties["openslide.mpp-x"]))]
+    assert app.evaluate("slide.metadata[0][1]").startswith(scanner)
+    assert sorted(app.evaluate("slide.associated.map(([name]) => name)")) == sorted(reference.associated_images)
+    assert_tiles_match_openslide(app, reference, tolerance)
+
+
+@pytest.mark.parametrize("name, tolerance", [("jpeg", 1), ("jpeg-rgb", 0), ("j2k", 0), ("raw", 0)])
+def test_dicom_matches_openslide(app: Page, dicoms, name, tolerance):
+    """A DICOM slide folder reads as OpenSlide reads it: levels from their files, frames in order or by position, concatenations
+    joined, the label and overview photos, and what the files say about the scan."""
+    folder = dicoms[name]
+    reference = openslide.OpenSlide(folder / "level0-0.dcm")
+    open_folder(app, folder)
+    assert app.evaluate("[slide.width, slide.height, slide.mpp]") == [*reference.dimensions, pytest.approx(0.25)]
+    assert sorted(app.evaluate("slide.associated.map(([name]) => name)")) == sorted(reference.associated_images)
+    rows = dict(app.evaluate("slide.metadata"))
+    assert rows["Format"].startswith("DICOM WSI") and rows["Levels"] == "3" and rows["Objective"] == "20×"
+    assert rows["Scanner"] == "Synthetic Scanner 1" and rows["Scanned"] == "2024-01-02 03:04:05" and rows["Software"] == "writer 2.0"
+    assert_tiles_match_openslide(app, reference, tolerance)
+
+
+def test_dicom_files_picked_on_their_own(app: Page, dicoms):
+    """A DICOM slide's .dcm files picked together, not as a folder, open as one slide."""
+    open_files(app, *sorted(dicoms["raw"].glob("*.dcm")))
+    assert app.evaluate("[slides.length, slide.width, slide.height]") == [1, 1300, 1000]
+
+
+@pytest.mark.parametrize("name, tolerance", [("vms", 3), ("vmu", 0)])
+def test_hamamatsu_vms_vmu_match_openslide(app: Page, hamamatsu_folders, name, tolerance):
+    """A VMS or VMU slide's folder reads as OpenSlide reads it: the grid of images joined, the map as a lower level, the macro photo.
+    OpenSlide shrinks VMS JPEGs while decoding them, where the pages shrink the decoded image, so lower levels may differ a little."""
+    index = hamamatsu_folders[name]
+    reference = openslide.OpenSlide(index)
+    open_folder(app, index.parent)
+    assert app.evaluate("[slide.width, slide.height, slide.mpp]") == [*reference.dimensions, pytest.approx(0.5)]
+    assert sorted(app.evaluate("slide.associated.map(([name]) => name)")) == sorted(reference.associated_images)
+    assert dict(app.evaluate("slide.metadata"))["Format"].startswith(f"Hamamatsu {name.upper()}")
+    got = read_tile(app, 1, 1, 0)[..., :3].astype(int)
+    want = np.asarray(reference.read_region((TILE, 0), 0, got.shape[1::-1]))[..., :3].astype(int)
+    assert np.abs(got - want).mean() <= 0.01, "level 0 decodes as OpenSlide decodes it"
+    assert_tiles_match_openslide(app, reference, tolerance)
+
+
+@pytest.mark.parametrize("name", ["indexed", "scanned"])
+def test_sakura_matches_openslide(app: Page, sakura, name):
+    """A Sakura SVSlide database reads as OpenSlide reads it: each tile's red, green and blue JPEGs, found through the id index or
+    by reading the table, from the middle focal plane, with the label, macro and thumbnail photos."""
+    path = sakura[name]
+    reference = openslide.OpenSlide(path)
+    open_files(app, path)
+    assert app.evaluate("[slide.width, slide.height, slide.mpp]") == [*reference.dimensions, pytest.approx(0.25)]
+    assert sorted(app.evaluate("slide.associated.map(([name]) => name)")) == sorted(reference.associated_images)
+    rows = dict(app.evaluate("slide.metadata"))
+    assert rows["Format"] == "Sakura SVSlide, JPEG" and rows["Levels"] == "3" and rows["Objective"] == "20×" and rows["Original name"] == "S-1"
+    assert_tiles_match_openslide(app, reference, 0)
+
+
+@pytest.mark.parametrize("name", ["raw", "zstd0", "zstd1"])
+def test_czi_matches_openslide(app: Page, czis, name):
+    """A Zeiss CZI reads as OpenSlide reads it: each level's subblocks placed from the top-left scene, frontmost last, with the label
+    and the macro, which is a CZI inside the file."""
+    path = czis[name]
+    reference = openslide.OpenSlide(path)
+    open_files(app, path)
+    assert app.evaluate("[slide.width, slide.height, slide.mpp]") == [*reference.dimensions, pytest.approx(0.25)]
+    assert sorted(app.evaluate("slide.associated.map(([name]) => name)")) == sorted(reference.associated_images)
+    rows = dict(app.evaluate("slide.metadata"))
+    assert rows["Format"].startswith("Zeiss CZI") and rows["Levels"] == "3" and rows["Objective"] == "20×" and rows["Scanner"] == "Axioscan 7"
+    assert_tiles_match_openslide(app, reference, 0)
+
+
+@pytest.mark.parametrize("name, tolerance", [("j2k", 0), ("raw", 0), ("jpeg", 3)])
+def test_vsi_levels(app: Page, vsis, name, tolerance):
+    """An Olympus VSI folder opens as its .vsi file's slide pyramid: each stored level's ETS tiles placed from the tile origin, with
+    the background where a tile was never scanned, sized and scaled as the tag tree says; the overview is the macro photo."""
+    folder, levels = vsis[name]
+    open_folder(app, folder)
+    assert app.evaluate("[slide.width, slide.height, slide.mpp]") == [900, 700, pytest.approx(0.5)]
+    assert sorted(app.evaluate("slide.associated.map(([name]) => name)")) == ["macro", "thumbnail"]
+    rows = dict(app.evaluate("slide.metadata"))
+    assert rows["Format"].startswith("Olympus VSI") and rows["Levels"] == "3" and rows["Objective"] == "20×"
+    for level, want in enumerate(levels):
+        downsample = 2 ** level
+        for x in range(-(-want.shape[1] // TILE)):
+            for y in range(-(-want.shape[0] // TILE)):
+                got = read_tile(app, downsample, x, y)[..., :3].astype(int)
+                expected = want[y * TILE:(y + 1) * TILE, x * TILE:(x + 1) * TILE].astype(int)
+                assert np.abs(got - expected).mean() <= tolerance, f"1/{downsample} tile {x},{y}"
+
+
+def test_vsi_file_alone_asks_for_its_folder(app: Page, vsis):
+    """A .vsi file picked on its own cannot reach its ETS files, so the page says to open its folder."""
+    folder, _ = vsis["jpeg"]
+    app.set_input_files("#slide-file", str(folder / "V-jpeg.vsi"))
+    wait_for(app, "/use Open folder on the folder holding V-jpeg.vsi/.test($('loading').textContent)")
+
+
+@pytest.mark.parametrize("name", ["plain", "large"])
+def test_ndpi_tiles_match_openslide(app: Page, ndpis, name):
+    """Each level's screen tiles are its restart intervals decoded as OpenSlide decodes them, past 4 GB too; other focal planes are skipped."""
+    path, _ = ndpis[name]
+    reference = openslide.OpenSlide(path)
+    open_files(app, path)
+    assert app.evaluate("[slide.width, slide.height, slide.mpp]") == [*reference.dimensions, pytest.approx(0.25)]
+    for level, (width, height) in enumerate(reference.level_dimensions[:4 if name == "plain" else 3]):
+        columns, rows = -(-width // TILE), -(-height // TILE)
+        for x, y in {(0, 0), (columns // 2, rows // 2), (columns - 1, rows - 1)}:
+            got = read_tile(app, 2 ** level, x, y)
+            want = np.asarray(reference.read_region((x * TILE * 2 ** level, y * TILE * 2 ** level), level, got.shape[1::-1]))
+            np.testing.assert_array_equal(got[..., :3], want[..., :3], err_msg=f"1/{2 ** level} tile {x},{y}")
+
+
+def test_ndpi_partial_intervals_and_subsampled_chroma(app: Page, ndpis):
+    """Restart intervals cut by the slide's right and bottom edges are read too, found by their markers when the scanner did not list
+    them, and 4:2:0 JPEGs decode close to the scanned pixels."""
+    path, levels = ndpis["edges"]
+    open_files(app, path)
+    assert app.evaluate("[slide.width, slide.height]") == [2996, 2004]
+    for downsample, level in zip([1, 2], levels):
+        got = read_level(app, downsample)[:level.shape[0], :level.shape[1], :3].astype(int)
+        assert np.abs(got - level).mean() < 2, f"1/{downsample}"
+
+
+def test_ndpi_info_and_macro(app: Page, ndpis):
+    """Slide info says what the scanner wrote, and the macro photo opens full size as OpenSlide reads it."""
+    path, _ = ndpis["plain"]
+    reference = openslide.OpenSlide(path)
+    open_files(app, path)
+    rows = dict(app.evaluate("slide.metadata"))
+    assert rows["Format"] == "Hamamatsu NDPI, JPEG" and rows["Objective"] == "20×" and rows["Scanner"] == "Hamamatsu C13220"
+    assert rows["Levels"] == "4" and rows["Software"] == "NDP.scan 3.4.0"
+    app.evaluate("document.querySelector('details:not([hidden]) .associated').closest('details').open = true")
+    buttons = app.locator("details:not([hidden]) .associated button")
+    assert buttons.all_inner_texts() == ["macro"] == list(reference.associated_images)
+    buttons.first.click()
+    wait_for(app, "document.querySelector('#associated-view').open")
+    assert read_canvas(app).shape[1::-1] == reference.associated_images["macro"].size
 
 
 @pytest.mark.parametrize("name", ["grid", "stitched"])
@@ -111,7 +296,7 @@ def test_csp_allows_no_other_hosts(name):
     assert directives["default-src"] == "'none'"
     assert directives["form-action"] == "'none'"
     for source in directives["connect-src"].split():
-        assert source == "blob:" or ALLOWED.match(source) or source == "https://zenodo.org/api/records/", source
+        assert source in ("blob:", "data:") or ALLOWED.match(source) or source == "https://zenodo.org/api/records/", source
 
 
 @pytest.mark.parametrize("rotation, flip", [(0, False), (90, False), (-30, False), (0, True), (135, True)])

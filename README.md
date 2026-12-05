@@ -3,11 +3,11 @@
 Whole-slide image viewer and annotator that runs entirely in the browser.
 
 - **Viewer:** https://davidesartor.github.io/pathology/slide-viewer.html
-  Open TIFF/SVS/MRXS slides, view them at the magnification of a microscope objective or within a microscope's field of view, rotate/flip, highlight areas, measure and capture images with a scale bar.
+  Open TIFF (including Philips), SVS, NDPI, Hamamatsu VMS/VMU, Leica SCN, Ventana BIF, Sakura SVSlide, Zeiss CZI, Olympus VSI, MRXS and DICOM slides, view them at the magnification of a microscope objective or within a microscope's field of view, rotate/flip, highlight areas, measure and capture images with a scale bar.
 - **Annotator:** https://davidesartor.github.io/pathology/slide-annotator.html
   Everything above, plus GeoJSON overlays, ROIs, annotations you can edit after drawing them, dots placed by hand to count cells of each class (inside the ROIs, with lymphocyte ratios and densities), and in-browser nucleus detection with HoVer-NeXt and CellViT++ models.
 
-Each page is a single HTML file. You can also download it and open it locally by double-clicking; there is nothing to install. Both pages work on computers, iPads and phones; MRXS slides, which are folders, need a computer.
+Each page is a single HTML file. You can also download it and open it locally by double-clicking; there is nothing to install. Both pages work on computers, iPads and phones; MRXS, Hamamatsu VMS/VMU and Olympus VSI slides, which are folders, need a computer (for VSI, open the folder holding the .vsi file and its _name_ folder). A DICOM slide opens as its folder, or by picking all of its .dcm files at once.
 
 ## Disclaimer
 
@@ -32,6 +32,8 @@ These are loaded at runtime from their original sources and are not redistribute
 | OpenSeadragon 5.0.1 | jsDelivr | BSD-3-Clause |
 | geotiff.js 3.0.5 | jsDelivr | MIT |
 | @cornerstonejs/codec-openjpeg 1.3.6 (OpenJPEG) | jsDelivr | MIT (OpenJPEG: BSD-2-Clause) |
+| jpegxr 0.3.0 (Microsoft jxrlib), loaded only for JPEG XR slides | jsDelivr | BSD-3-Clause |
+| @jsquash/jxl 1.3.0 (libjxl), loaded only for JPEG XL slides | jsDelivr | Apache-2.0 (libjxl: BSD-3-Clause) |
 | onnxruntime-web 1.30.0 (annotator only) | jsDelivr | MIT |
 | HoVer-NeXt weights, Lizard/PanNuke ([Zenodo 10635618](https://zenodo.org/records/10635618)) | Zenodo | CC BY-NC-SA 4.0 (non-commercial) |
 | HoVer-NeXt weights, PUMA melanoma ([Zenodo 15526308](https://zenodo.org/records/15526308)) | Zenodo | CC BY 4.0 |
@@ -51,7 +53,7 @@ python build.py
 
 and commit `slide-viewer.html` and `slide-annotator.html` along with the change (the tests fail if they are stale). The build needs only Python: it pastes the parts together, so each page stays one file that works when opened from disk.
 
-- `src/core/` is what both pages share. A page is one or two **panes** (`pane.js`), each showing a slide in its own viewer with one **tool** on at a time (`tool-*.js`); the slide readers are `tiff.js` and `mrxs.js`, and `state.js` lists the hooks a page adds to.
+- `src/core/` is what both pages share. A page is one or two **panes** (`pane.js`), each showing a slide in its own viewer with one **tool** on at a time (`tool-*.js`); each slide format has its reader (`tiff.js`, `ndpi.js`, `mrxs.js`, `dicom.js`, `czi.js`, ...) over the shared `pyramid.js` and `codecs.js`, `slides.js` picks the reader, and `state.js` lists the hooks a page adds to.
 - `src/viewer/` adds highlights. `src/annotator/` adds layers of nuclei, ROIs and dots over each slide, and nucleus detection (`nuclei-lib.js` is shared with its worker, `models.json` holds the model graphs).
 - Each page's `page.html` is its shell, with `{{include file}}` for markup and styles and `{{bundle main.js}}` for its script: the ES modules `main.js` imports, joined into one classic script, since browsers do not load modules from a page opened as a file. So modules import with `import {a, b} from "./file.js";` on one line, export only named top-level declarations, and share one namespace.
 

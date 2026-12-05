@@ -1,9 +1,9 @@
 import {metadataRows} from "./metadata.js";
-import {TIFF_TILE, nextSourceId} from "./tiff.js";
+import {TIFF_TILE, nextSourceId} from "./pyramid.js";
 
 // a MIRAX (3DHistech .mrxs) slide is a folder: Slidedat.ini, Index.dat and Data*.dat files holding one JPEG, PNG or BMP per camera image
 // and zoom level, placed by the scanner's stitching positions. The layout follows OpenSlide's mirax reader, so pixels match predict_roi.py
-function parseINI(text) {
+export function parseINI(text) {
   const groups = {};
   let group = null;
   for (const line of text.replace(/^﻿/, "").split(/\r?\n/)) {
@@ -13,7 +13,7 @@ function parseINI(text) {
   }
   return groups;
 }
-const MRXS_IMAGE_CACHE = 64;  // decoded camera images kept, ~3 MB each
+export const MRXS_IMAGE_CACHE = 64;  // decoded camera images kept, ~3 MB each
 export async function openMRXS(folder) {
   const file = name => folder.get(name.toLowerCase()) ?? (() => { throw new Error(`its folder has no ${name}`); })();
   const ini = parseINI(await file("Slidedat.ini").text());

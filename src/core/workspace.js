@@ -1,6 +1,6 @@
 import {$} from "./dom.js";
 import {slides, panes, app, hooks, otherPane, linkedTo} from "./state.js";
-import {isTIFF, slideName, pickedFolder, inputFolder, droppedFolder} from "./slides.js";
+import {slideName, looseSlides, isLooseSlide, handleFolder, entryFolder, folderSlides, inputFolderSlides} from "./slides.js";
 
 // the slides opened, which pane shows which, and how slides get in: file pickers, folder pickers and drops
 
@@ -64,11 +64,11 @@ export function closeSlide(entry) {
 }
 
 // `from` names the folder or file the files came from, for the note when none of them is a slide
-export function addSlideFiles(files, from, mrxsEntries = [], pane = app.activePane) {
-  const added = [...files.filter(file => isTIFF(file.name)).map(file => ({name: slideName(file), file})), ...mrxsEntries];
+export function addSlideFiles(files, from, entries = [], pane = app.activePane) {
+  const added = [...looseSlides(files, entries, !!from), ...entries];
   if (!added.length) {
     const mrxs = files.find(file => /\.mrxs$/i.test(file.name));
-    pane.setLoading(from || mrxs ? (mrxs ? `an MRXS slide is a folder: use Open folder on the folder holding ${mrxs.name} and its ${slideName(mrxs)} folder` : `no TIFF, SVS or MRXS slides in ${from}`) : "");
+    pane.setLoading(from || mrxs ? (mrxs ? `an MRXS slide is a folder: use Open folder on the folder holding ${mrxs.name} and its ${slideName(mrxs)} folder` : `no TIFF, SVS, NDPI, SCN, BIF, SVSlide, CZI, VSI, MRXS, VMS, VMU or DICOM slides in ${from}`) : "");
     return;
   }
   for (const entry of added) {
@@ -93,18 +93,18 @@ $("slide-file").addEventListener("change", () => {
 export async function openFolder() {
   if (!window.showDirectoryPicker) return $("slide-folder").click();
   try {
-    const folder = await pickedFolder(await showDirectoryPicker());
-    addSlideFiles(folder.files, folder.name, folder.mrxs);
+    const folder = await folderSlides(handleFolder(await showDirectoryPicker()));
+    addSlideFiles(folder.files, folder.name, folder.entries);
   } catch (error) {
     if (error.name !== "AbortError") $("slide-folder").click();
   }
 }
-$("slide-folder").addEventListener("change", () => {
+$("slide-folder").addEventListener("change", async () => {
   const files = [...$("slide-folder").files];
   $("slide-folder").value = "";
   if (!files.length) return;
-  const folder = inputFolder(files);
-  addSlideFiles(folder.files, folder.name, folder.mrxs);
+  const folder = await inputFolderSlides(files);
+  addSlideFiles(folder.files, folder.name, folder.entries);
 });
 
 // drag and drop: slide files, folders of slides, or MRXS folders, into the pane they are dropped on
@@ -119,19 +119,20 @@ window.addEventListener("drop", async event => {
   const pane = paneAt(event.clientX, event.clientY);
   // every item must be read before the first await, after which the drop data is gone
   const dropped = [...event.dataTransfer.items].map(item => [item.getAsFileSystemHandle?.().catch(() => null), item.webkitGetAsEntry?.(), item.getAsFile()]);
-  const isSlide = ([, , file]) => file && isTIFF(file.name);
+  const isSlide = ([, , file]) => file && isLooseSlide(file.name);
   const withFolders = dropped.some(([, entry]) => entry?.isDirectory);
   // slides first, so what is dropped with a slide lands on it
   const files = dropped.filter(isSlide).map(([, , file]) => file);
   if (files.length) await addSlideFiles(files, undefined, [], pane);
   for (const [handlePromise, entry, file] of dropped.filter(item => !isSlide(item))) {
     const handle = await handlePromise;
-    const folder = entry?.isDirectory ? await droppedFolder(handle, entry) : null;
+    // a dropped folder is read through its handle where there is one: on a page opened from a file Chrome refuses the older entry API
+    const folder = entry?.isDirectory ? await folderSlides(handle?.kind === "directory" ? handleFolder(handle) : entryFolder(entry)) : null;
     const taken = async () => { for (const take of hooks.dropped) if (await take({handle, folder, file}, pane)) return true; return false; };
-    if (folder && (folder.files.some(file => isTIFF(file.name)) || folder.mrxs.length)) addSlideFiles(folder.files, folder.name, folder.mrxs, pane);
+    if (folder && (folder.files.some(file => isLooseSlide(file.name)) || folder.entries.length)) addSlideFiles(folder.files, folder.name, folder.entries, pane);
     else if (file && /\.mrxs$/i.test(file.name)) { if (!withFolders) addSlideFiles([file], file.name, [], pane); }  // else its folder was dropped with it
     else if (await taken()) continue;
-    else if (folder) addSlideFiles(folder.files, folder.name, folder.mrxs, pane);
+    else if (folder) addSlideFiles(folder.files, folder.name, folder.entries, pane);
     else if (file && !withFolders) addSlideFiles([file], file.name, [], pane);
   }
 });

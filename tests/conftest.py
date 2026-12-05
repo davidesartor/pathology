@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 from playwright.sync_api import Page
 
-from slides import pattern, write_mrxs, write_tiff
+from slides import pattern, write_dicom, write_sakura, write_czi, write_vsi, write_vms, write_vmu, write_leica, write_mrxs, write_ndpi, write_philips, write_tiff, write_ventana
 
 ROOT = Path(__file__).parent.parent
 PAGES = ["slide-viewer.html", "slide-annotator.html"]
@@ -154,7 +154,61 @@ def tiffs(tmp_path_factory) -> dict[str, tuple[Path, list[np.ndarray]]]:
     return {
         "ome_zlib": (folder / "ome_zlib.ome.tiff", write_tiff(folder / "ome_zlib.ome.tiff", image, 4, subifds=True, compression="zlib")),
         "pages_lzw": (folder / "pages_lzw.tiff", write_tiff(folder / "pages_lzw.tiff", image, 4, subifds=False, compression="lzw")),
+        "pages_jpeg": (folder / "pages_jpeg.tiff", write_tiff(folder / "pages_jpeg.tiff", image, 4, subifds=False, compression="jpeg")),  # tagged YCbCr
     }
+
+
+@pytest.fixture(scope="session")
+def codec_tiffs(tmp_path_factory) -> dict[str, tuple[Path, list[np.ndarray]]]:
+    """Small lossless TIFFs in the codecs that need more than geotiff.js's defaults: name -> (path, stored levels)."""
+    folder = tmp_path_factory.mktemp("codecs")
+    codecs = {"zstd": None, "webp": {"lossless": True}, "jpegxl": {"lossless": True}, "jpegxr": {"level": 1.0}, "jpeg2000": {"reversible": True}}
+    return {name: (folder / f"{name}.tiff", write_tiff(folder / f"{name}.tiff", pattern(700, 900, 13), 2, subifds=False, compression=name, compressionargs=args))
+            for name, args in codecs.items()}
+
+
+@pytest.fixture(scope="session")
+def hamamatsu_folders(tmp_path_factory) -> dict[str, Path]:
+    """Hamamatsu VMS (a 2 x 2 grid of JPEGs, a map and a macro photo) and VMU (NGR images) slide folders."""
+    root = tmp_path_factory.mktemp("hamamatsu")
+    write_vms(root / "vms", pattern(768, 1088, 14), ([576], [448]), macro=pattern(50, 120, 3))
+    write_vmu(root / "vmu", pattern(500, 640, 15))
+    return {"vms": root / "vms" / "slide.vms", "vmu": root / "vmu" / "slide.vmu"}
+
+
+@pytest.fixture(scope="session")
+def sakura(tmp_path_factory) -> dict[str, Path]:
+    """Sakura SVSlide databases: with an id index, three focal planes and a tile never scanned; and with no index, on bigger pages."""
+    folder = tmp_path_factory.mktemp("sakura")
+    photos = dict(label=pattern(60, 100, 17), macro=pattern(80, 200, 18), thumbnail=pattern(70, 100, 19))
+    write_sakura(folder / "indexed.svslide", pattern(700, 1000, 16), 3, focal_planes=3, missing={(1, 1)}, **photos)
+    write_sakura(folder / "scanned.svslide", pattern(700, 1000, 16), 3, index=False, page_size=4096, **photos)
+    return {"indexed": folder / "indexed.svslide", "scanned": folder / "scanned.svslide"}
+
+
+@pytest.fixture(scope="session")
+def czis(tmp_path_factory) -> dict[str, Path]:
+    """Zeiss CZIs of two scenes, at negative slide positions, whose overlapping tiles are drawn in order: uncompressed, and Zstandard
+    with no header and with the 3-byte header; with a JPG label and a macro stored as a CZI of its own."""
+    folder = tmp_path_factory.mktemp("czi")
+    scenes = [(pattern(600, 800, 20), (-5000, 3000)), (pattern(400, 512, 21), (-4000, 3300))]
+    for how in ["raw", "zstd0", "zstd1"]:
+        write_czi(folder / f"{how}.czi", scenes, 3, compression=how, overlap=16, label=pattern(60, 100, 22), macro=pattern(80, 200, 23))
+    return {how: folder / f"{how}.czi" for how in ["raw", "zstd0", "zstd1"]}
+
+
+@pytest.fixture(scope="session")
+def vsis(tmp_path_factory) -> dict[str, tuple[Path, list[np.ndarray]]]:
+    """name -> (folder holding a VSI slide, its stored levels): JPEG 2000 (lossless), JPEG and raw BGR tiles, on a grid shifted by a
+    tile origin, with a tile never scanned, an overview pyramid and a thumbnail photo."""
+    root = tmp_path_factory.mktemp("vsi")
+    found = {}
+    for how in ["j2k", "jpeg", "raw"]:
+        (root / how).mkdir()
+        levels = write_vsi(root / how, f"V-{how}", pattern(700, 900, 30), 3, compression=how, origin=(-32, -16), overview=pattern(300, 150, 31),
+                           thumbnail=pattern(60, 40, 32), missing={(1, 1)})
+        found[how] = (root / how, levels)
+    return found
 
 
 @pytest.fixture(scope="session")
@@ -169,3 +223,38 @@ def mrxs(tmp_path_factory) -> dict[str, Path]:
         "stitched": write_mrxs(root / "stitched", "stitched", photo, grid, 3, np.stack([rows, cols], -1) + jitter, overlap, missing={8},
                                associated={"ScanDataLayer_SlideBarcode": pattern(60, 80, 2), "ScanDataLayer_SlideThumbnail": pattern(100, 300, 3), "ScanDataLayer_SlidePreview": pattern(40, 120, 4)}),
     }
+
+
+@pytest.fixture(scope="session")
+def ndpis(tmp_path_factory) -> dict[str, tuple[Path, list[np.ndarray]]]:
+    """name -> (path, stored levels). "plain" reads as OpenSlide does: 4:4:4 JPEGs whose levels are whole restart intervals, another
+    focal plane and a macro photo. "edges" has 4:2:0 JPEGs, part-filled intervals at the right and bottom, which OpenSlide drops, and no MCU starts tag.
+    "large" starts past 4 GB (a sparse gap), so its offsets need the high words NDPI keeps after each directory."""
+    folder = tmp_path_factory.mktemp("ndpi")
+    return {
+        "plain": (folder / "plain.ndpi", write_ndpi(folder / "plain.ndpi", pattern(4096, 6144), 4, macro=pattern(200, 500, 5), focal_plane=True)),
+        "edges": (folder / "edges.ndpi", write_ndpi(folder / "edges.ndpi", pattern(2004, 2996, 6), 3, subsampling=2, list_starts=False)),
+        "large": (folder / "large.ndpi", write_ndpi(folder / "large.ndpi", pattern(1024, 1536, 7), 3, base=2 ** 32 + 4096)),
+    }
+
+
+@pytest.fixture(scope="session")
+def vendor_tiffs(tmp_path_factory) -> dict[str, Path]:
+    """TIFFs whose layout is in the scanner's XML: Philips (padded levels, two tiles never scanned, label in the XML, macro page),
+    Leica (two regions placed on the glass, macro photo) and an older Ventana iScan (overlapping camera tiles, label page)."""
+    folder = tmp_path_factory.mktemp("vendors")
+    write_philips(folder / "philips.tiff", pattern(1000, 1500, 2), 3, missing={0, 5}, label=pattern(80, 120, 3), macro=pattern(100, 300, 4))
+    write_leica(folder / "leica.scn", pattern(500, 300, 5), [(pattern(768, 1024, 6), (300, 200)), (pattern(640, 512, 7), (2600, 1500))], 3)
+    write_ventana(folder / "ventana.bif", pattern(1000, 1400, 8), 3, label=pattern(100, 200, 9))
+    return {name: folder / file for name, file in [("philips", "philips.tiff"), ("leica", "leica.scn"), ("ventana", "ventana.bif")]}
+
+
+@pytest.fixture(scope="session")
+def dicoms(tmp_path_factory) -> dict[str, Path]:
+    """DICOM slide folders: YCbCr JPEG with level 0 split over a concatenation; RGB JPEG placed sparsely (a tile left out) with no
+    offset table; lossless JPEG 2000 with an extended offset table; uncompressed. Each has a label and an overview photo."""
+    folder = tmp_path_factory.mktemp("dicom")
+    variants = {"jpeg": dict(split=5), "jpeg-rgb": dict(sparse=True, offsets="none"), "j2k": dict(offsets="extended"), "raw": {}}
+    for name, options in variants.items():
+        write_dicom(folder / name, pattern(1000, 1300, 10), 3, syntax=name, label=pattern(60, 100, 11), overview=pattern(80, 200, 12), **options)
+    return {name: folder / name for name in variants}
