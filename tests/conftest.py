@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 from playwright.sync_api import Page
 
-from slides import pattern, write_dicom, write_sakura, write_czi, write_vms, write_vmu, write_leica, write_mrxs, write_ndpi, write_philips, write_tiff, write_ventana
+from slides import pattern, write_dicom, write_sakura, write_czi, write_vsi, write_vms, write_vmu, write_leica, write_mrxs, write_ndpi, write_philips, write_tiff, write_ventana
 
 ROOT = Path(__file__).parent.parent
 PAGES = ["slide-viewer.html", "slide-annotator.html"]
@@ -195,6 +195,20 @@ def czis(tmp_path_factory) -> dict[str, Path]:
     for how in ["raw", "zstd0", "zstd1"]:
         write_czi(folder / f"{how}.czi", scenes, 3, compression=how, overlap=16, label=pattern(60, 100, 22), macro=pattern(80, 200, 23))
     return {how: folder / f"{how}.czi" for how in ["raw", "zstd0", "zstd1"]}
+
+
+@pytest.fixture(scope="session")
+def vsis(tmp_path_factory) -> dict[str, tuple[Path, list[np.ndarray]]]:
+    """name -> (folder holding a VSI slide, its stored levels): JPEG 2000 (lossless), JPEG and raw BGR tiles, on a grid shifted by a
+    tile origin, with a tile never scanned, an overview pyramid and a thumbnail photo."""
+    root = tmp_path_factory.mktemp("vsi")
+    found = {}
+    for how in ["j2k", "jpeg", "raw"]:
+        (root / how).mkdir()
+        levels = write_vsi(root / how, f"V-{how}", pattern(700, 900, 30), 3, compression=how, origin=(-32, -16), overview=pattern(300, 150, 31),
+                           thumbnail=pattern(60, 40, 32), missing={(1, 1)})
+        found[how] = (root / how, levels)
+    return found
 
 
 @pytest.fixture(scope="session")

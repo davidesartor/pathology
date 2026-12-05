@@ -140,6 +140,32 @@ def test_czi_matches_openslide(app: Page, czis, name):
     assert_tiles_match_openslide(app, reference, 0)
 
 
+@pytest.mark.parametrize("name, tolerance", [("j2k", 0), ("raw", 0), ("jpeg", 3)])
+def test_vsi_levels(app: Page, vsis, name, tolerance):
+    """An Olympus VSI folder opens as its .vsi file's slide pyramid: each stored level's ETS tiles placed from the tile origin, with
+    the background where a tile was never scanned, sized and scaled as the tag tree says; the overview is the macro photo."""
+    folder, levels = vsis[name]
+    open_folder(app, folder)
+    assert app.evaluate("[slide.width, slide.height, slide.mpp]") == [900, 700, pytest.approx(0.5)]
+    assert sorted(app.evaluate("slide.associated.map(([name]) => name)")) == ["macro", "thumbnail"]
+    rows = dict(app.evaluate("slide.metadata"))
+    assert rows["Format"].startswith("Olympus VSI") and rows["Levels"] == "3" and rows["Objective"] == "20×"
+    for level, want in enumerate(levels):
+        downsample = 2 ** level
+        for x in range(-(-want.shape[1] // TILE)):
+            for y in range(-(-want.shape[0] // TILE)):
+                got = read_tile(app, downsample, x, y)[..., :3].astype(int)
+                expected = want[y * TILE:(y + 1) * TILE, x * TILE:(x + 1) * TILE].astype(int)
+                assert np.abs(got - expected).mean() <= tolerance, f"1/{downsample} tile {x},{y}"
+
+
+def test_vsi_file_alone_asks_for_its_folder(app: Page, vsis):
+    """A .vsi file picked on its own cannot reach its ETS files, so the page says to open its folder."""
+    folder, _ = vsis["jpeg"]
+    app.set_input_files("#slide-file", str(folder / "V-jpeg.vsi"))
+    wait_for(app, "/use Open folder on the folder holding V-jpeg.vsi/.test($('loading').textContent)")
+
+
 @pytest.mark.parametrize("name", ["plain", "large"])
 def test_ndpi_tiles_match_openslide(app: Page, ndpis, name):
     """Each level's screen tiles are its restart intervals decoded as OpenSlide decodes them, past 4 GB too; other focal planes are skipped."""

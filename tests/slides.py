@@ -659,3 +659,87 @@ def write_czi(path: Path, scenes: list[tuple[UInt8[np.ndarray, "H W 3"], tuple[i
         embedded_xml = f"<ImageDocument><Metadata><Information><Image><SizeX>{macro.shape[1]}</SizeX><SizeY>{macro.shape[0]}</SizeY></Image></Information></Metadata></ImageDocument>"
         attachments.append(("SlidePreview", "CZI", czi([(macro, 0, 0, 1, 0, 0)], "raw", embedded_xml, [])))
     path.write_bytes(czi(tiles, compression, xml, attachments))
+
+
+def write_vsi(folder: Path, name: str, image: UInt8[np.ndarray, "H W 3"], levels: int, tile: int = 256, compression: str = "jpeg",
+              origin: tuple[int, int] = (0, 0), mpp: float = 0.5, objective: float = 20.0, overview: np.ndarray | None = None,
+              thumbnail: np.ndarray | None = None, missing: set[tuple[int, int]] = frozenset()) -> list[np.ndarray]:
+    """Olympus VSI: name.vsi, a TIFF whose tag tree (from byte 8) describes each pyramid, and _name_/stackN/frame_t.ets with the tiles.
+    The slide's tiles start at the tile origin (negative: the stored grid has that many white px before the slide) and level n is 2^n
+    times smaller; `compression` is "jpeg", "j2k" (lossless) or "raw" (BGR). Level 0 tiles (column, row) in `missing` are left out,
+    to show the background. The overview, if given, is a one-level pyramid before the slide's. Returns the slide's levels as stored."""
+    import imagecodecs
+
+    def field(tag: int, kind: int, data: bytes = b"", inline: int | None = None) -> bytes:
+        if inline is not None:
+            return struct.pack("<iiIi", kind | 0x40000000, tag, 0, inline)
+        return struct.pack("<iiIi", kind, tag, 0, len(data)) + data
+
+    def container(fields: list[bytes]) -> bytes:
+        """fields linked by offsets from the container's start, the last with none"""
+        out, at = bytearray(struct.pack("<hhiqii", 24, 21321, 0, 24, len(fields), 0)), 24
+        for i, item in enumerate(fields):
+            at += len(item)
+            out += item[:8] + struct.pack("<I", at if i < len(fields) - 1 else 0) + item[12:]
+        return bytes(out)
+
+    def ets(grid: list[np.ndarray], how: str, skip: set[tuple[int, int]]) -> bytes:
+        """grid: the stored levels, each a whole number of tiles"""
+        codec = {"raw": 0, "jpeg": 2, "j2k": 3}[how]
+        extra = (b"ETS\0" + struct.pack("<9i", 0x30003, 2, 3, 4, codec, 90, tile, tile, 1) + bytes(68)
+                 + bytes([255, 255, 255]).ljust(40, b"\0") + struct.pack("<ii", 1 if how == "raw" else 0, 1)).ljust(228, b"\0")
+        body, chunks = bytearray(), []
+        for level, pixels in enumerate(grid):
+            for row in range(pixels.shape[0] // tile):
+                for column in range(pixels.shape[1] // tile):
+                    if level == 0 and (column, row) in skip:
+                        continue
+                    piece = np.ascontiguousarray(pixels[row * tile:(row + 1) * tile, column * tile:(column + 1) * tile])
+                    data = (piece[..., ::-1].tobytes() if how == "raw" else jpeg(piece) if how == "jpeg"
+                            else imagecodecs.jpeg2k_encode(piece, level=0, codecformat="J2K", reversible=True))
+                    chunks.append(struct.pack("<i4iqii", 0, column, row, 0, level, 64 + 228 + len(body), len(data), 0))
+                    body += data
+        chunks_at = 64 + 228 + len(body)
+        head = b"SIS\0" + struct.pack("<iiiqiiqii", 64, 2, 4, 64, 228, 0, chunks_at, len(chunks), 0)
+        return head.ljust(64, b"\0") + extra + bytes(body) + b"".join(chunks)
+
+    def stored(pixels: np.ndarray, count: int, left: int, top: int) -> list[np.ndarray]:
+        """the levels of `pixels` placed `left`, `top` px into a white grid of whole tiles (at level 0; halved with each level)"""
+        grid = np.full((top + pixels.shape[0], left + pixels.shape[1], 3), 255, np.uint8)
+        grid[top:, left:] = pixels
+        out = []
+        for _ in range(count):
+            out.append(np.pad(grid, ((0, -grid.shape[0] % tile), (0, -grid.shape[1] % tile), (0, 0)), constant_values=255))
+            grid = halve(grid)
+        return out
+
+    pixels_folder = folder / f"_{name}_"
+    pyramids = []
+    if overview is not None:
+        (pixels_folder / "stack1").mkdir(parents=True, exist_ok=True)
+        (pixels_folder / "stack1" / "frame_t.ets").write_bytes(ets(stored(overview, 1, 0, 0), "jpeg", set()))
+        pyramids.append(("Overview", overview.shape, (0, 0), 10.0, 2.0))
+    (pixels_folder / "stack10001").mkdir(parents=True, exist_ok=True)
+    (pixels_folder / "stack10001" / "frame_t.ets").write_bytes(ets(stored(image, levels, -origin[0], -origin[1]), compression, missing))
+    pyramids.append((f"{objective:g}x", image.shape, origin, mpp, objective))
+    fields = [field(2109, 1, inline=0)]  # document properties: no pyramid yet
+    for stack_name, shape, (x, y), scale, magnification in pyramids:
+        fields += [field(2002, 1, inline=0), field(2018, 1, inline=0), field(2030, 8192, (stack_name + "\0").encode("utf-16le")),
+                   field(2053, 259, struct.pack("<4i", 0, 0, shape[1], shape[0])), field(2410, 256, struct.pack("<2i", x, y)),
+                   field(2019, 260, struct.pack("<2d", scale, scale)), field(120060, 10, struct.pack("<d", magnification))]
+    tags = container(fields)
+    # after the tag tree, the photo as a one-strip uncompressed RGB TIFF directory
+    photo = thumbnail if thumbnail is not None else np.full((8, 8, 3), 255, np.uint8)
+    strip_at = 8 + len(tags)
+    ifd_at = strip_at + photo.nbytes + photo.nbytes % 2
+    bits_at = ifd_at + 2 + 12 * 9 + 4
+    entries = [(256, 4, 1, photo.shape[1]), (257, 4, 1, photo.shape[0]), (258, 3, 3, bits_at), (259, 3, 1, 1), (262, 3, 1, 2),
+               (273, 4, 1, strip_at), (277, 3, 1, 3), (278, 4, 1, photo.shape[0]), (279, 4, 1, photo.nbytes)]
+    out = bytearray(b"II*\0" + struct.pack("<I", ifd_at)) + tags + photo.tobytes() + bytes(photo.nbytes % 2)
+    out += struct.pack("<H", len(entries)) + b"".join(struct.pack("<HHII", *entry) for entry in entries) + struct.pack("<I", 0)
+    out += struct.pack("<3H", 8, 8, 8)
+    (folder / f"{name}.vsi").write_bytes(bytes(out))
+    grids = stored(image, levels, -origin[0], -origin[1])
+    for column, row in missing:
+        grids[0][row * tile:(row + 1) * tile, column * tile:(column + 1) * tile] = 255
+    return [grid[-origin[1] // 2 ** i:, -origin[0] // 2 ** i:][:image.shape[0] // 2 ** i, :image.shape[1] // 2 ** i] for i, grid in enumerate(grids)]
