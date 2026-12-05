@@ -135,3 +135,83 @@ def write_mrxs(root: Path, name: str, photo: tuple[int, int], grid: tuple[int, i
             lines += [f"[NONHIER_{i}_VAL_{j}_SECTION]", *([f"{image_type[value]} = JPEG"] if value in image_type else [])]
     (folder / "Slidedat.ini").write_text("\r\n".join(lines) + "\r\n")
     return folder
+
+
+def jpeg(image: UInt8[np.ndarray, "H W 3"], restart: int = 0, subsampling: int = 0) -> bytes:
+    """Baseline JPEG, with a restart marker every `restart` MCUs if given."""
+    buffer = io.BytesIO()
+    Image.fromarray(image).save(buffer, "JPEG", quality=90, subsampling=subsampling, **({"restart_marker_blocks": restart} if restart else {}))
+    return buffer.getvalue()
+
+
+def mcu_starts(blob: bytes) -> list[int]:
+    """Where each restart interval's data starts: after the SOS segment, then after each RSTn marker."""
+    pos = 2
+    while blob[pos + 1] != 0xDA:
+        pos += 2 + int.from_bytes(blob[pos + 2:pos + 4], "big")
+    starts = [pos + 2 + int.from_bytes(blob[pos + 2:pos + 4], "big")]
+    for i in range(starts[0], len(blob) - 1):
+        if blob[i] == 0xFF and 0xD0 <= blob[i + 1] <= 0xD7:
+            starts.append(i + 2)
+    return starts
+
+
+def write_ndpi(path: Path, image: UInt8[np.ndarray, "H W 3"], levels: int, restart_width: int = 400, subsampling: int = 0,
+               mpp: float = 0.25, macro: np.ndarray | None = None, focal_plane: bool = False, base: int = 0,
+               list_starts: bool = True) -> list[np.ndarray]:
+    """Hamamatsu NDPI as OpenSlide reads it: classic TIFF with 8-byte next-IFD offsets and a 4-byte high word per entry after each IFD.
+
+    Each level is one JPEG strip with restart intervals about `restart_width` px wide, listed in an McuStarts tag, except the last,
+    which has none; without `list_starts` the tag is left out and readers find the restart markers themselves. `focal_plane` adds level 1 again at another focal plane, inverted, which readers must skip; `macro` is the
+    slide's photo. Pages start `base` bytes in (a sparse gap), so a base past 4 GB puts every offset there. Returns the stored levels.
+    """
+    pyramid = [image]
+    for _ in range(levels - 1):
+        pyramid.append(halve(pyramid[-1]))
+    mcu = 16 if subsampling == 2 else 8
+    pages = []
+    for i, level in enumerate(pyramid):
+        across = -(-level.shape[1] // mcu)
+        divisors = [d for d in range(1, across + 1) if across % d == 0]
+        restart = 0 if i == levels - 1 else min(divisors, key=lambda d: abs(d * mcu - restart_width))
+        pages.append((level, jpeg(level, restart, subsampling), restart, 20.0 / 2 ** i, 0, mpp * 2 ** i))
+    if focal_plane:
+        pages.append((pyramid[1], jpeg(255 - pyramid[1], pages[1][2], subsampling), pages[1][2], 10.0, 1000, mpp * 2))
+    if macro is not None:
+        pages.append((macro, jpeg(macro), 0, -1.0, 0, 40.0))
+
+    kinds = {2: "s", 3: "H", 4: "I", 5: "I", 9: "i", 11: "f"}
+    with open(path, "wb") as file:
+        file.write(b"II" + struct.pack("<HQ", 42, 0) + bytes(4))
+        file.seek(max(base, 16))
+        previous = 4  # where the 8-byte offset to the next IFD goes
+        for level, blob, restart, lens, z, level_mpp in pages:
+            strip = file.tell()
+            file.write(blob)
+            height, width = level.shape[:2]
+            resolution = [round(1e4 / level_mpp * 1000), 1000]
+            entries = [(256, 4, [width]), (257, 4, [height]), (258, 3, [8, 8, 8]), (259, 3, [7]), (262, 3, [6]),
+                       (271, 2, b"Hamamatsu\0"), (272, 2, b"C13220\0"), (273, 4, [strip]), (277, 3, [3]), (278, 4, [height]),
+                       (279, 4, [len(blob)]), (282, 5, resolution), (283, 5, resolution), (296, 3, [3]), (305, 2, b"NDP.scan 3.4.0\0"),
+                       (306, 2, b"2026:01:02 03:04:05\0"), (65420, 4, [1]), (65421, 11, [lens]), (65422, 9, [0]), (65423, 9, [0]),
+                       (65424, 9, [z]), (65427, 2, b"SYNTHETIC\0")]
+            if restart and list_starts:
+                entries.append((65426, 4, mcu_starts(blob)))
+            ifd, high = bytearray(struct.pack("<H", len(entries))), bytearray()
+            for tag, kind, values in sorted(entries):
+                data = values if kind == 2 else struct.pack(f"<{len(values)}{kinds[kind]}", *[v & 0xFFFFFFFF if tag == 273 else v for v in values])
+                if len(data) <= 4 and kind != 2:  # inline; ASCII never is in NDPI
+                    value, word = data.ljust(4, b"\0"), strip >> 32 if tag == 273 else 0
+                else:
+                    offset = file.tell()
+                    file.write(data)
+                    value, word = struct.pack("<I", offset & 0xFFFFFFFF), offset >> 32
+                ifd += struct.pack("<HHI", tag, kind, len(values) // 2 if kind == 5 else len(values)) + value
+                high += struct.pack("<I", word)
+            here = file.tell()
+            file.write(ifd + struct.pack("<Q", 0) + high)
+            file.seek(previous)
+            file.write(struct.pack("<Q", here))
+            previous = here + 2 + 12 * len(entries)
+            file.seek(0, 2)
+    return pyramid

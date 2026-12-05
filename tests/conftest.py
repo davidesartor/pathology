@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 from playwright.sync_api import Page
 
-from slides import pattern, write_mrxs, write_tiff
+from slides import pattern, write_mrxs, write_ndpi, write_tiff
 
 ROOT = Path(__file__).parent.parent
 PAGES = ["slide-viewer.html", "slide-annotator.html"]
@@ -168,4 +168,17 @@ def mrxs(tmp_path_factory) -> dict[str, Path]:
         "grid": write_mrxs(root / "grid", "grid", photo, grid, 3, None, 0),
         "stitched": write_mrxs(root / "stitched", "stitched", photo, grid, 3, np.stack([rows, cols], -1) + jitter, overlap, missing={8},
                                associated={"ScanDataLayer_SlideBarcode": pattern(60, 80, 2), "ScanDataLayer_SlideThumbnail": pattern(100, 300, 3), "ScanDataLayer_SlidePreview": pattern(40, 120, 4)}),
+    }
+
+
+@pytest.fixture(scope="session")
+def ndpis(tmp_path_factory) -> dict[str, tuple[Path, list[np.ndarray]]]:
+    """name -> (path, stored levels). "plain" reads as OpenSlide does: 4:4:4 JPEGs whose levels are whole restart intervals, another
+    focal plane and a macro photo. "edges" has 4:2:0 JPEGs, part-filled intervals at the right and bottom, which OpenSlide drops, and no MCU starts tag.
+    "large" starts past 4 GB (a sparse gap), so its offsets need the high words NDPI keeps after each directory."""
+    folder = tmp_path_factory.mktemp("ndpi")
+    return {
+        "plain": (folder / "plain.ndpi", write_ndpi(folder / "plain.ndpi", pattern(4096, 6144), 4, macro=pattern(200, 500, 5), focal_plane=True)),
+        "edges": (folder / "edges.ndpi", write_ndpi(folder / "edges.ndpi", pattern(2004, 2996, 6), 3, subsampling=2, list_starts=False)),
+        "large": (folder / "large.ndpi", write_ndpi(folder / "large.ndpi", pattern(1024, 1536, 7), 3, base=2 ** 32 + 4096)),
     }

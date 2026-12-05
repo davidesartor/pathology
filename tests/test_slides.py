@@ -23,6 +23,48 @@ def test_tiff_tiles_are_exact(app: Page, tiffs, name):
             np.testing.assert_array_equal(got[..., :3], level[y * TILE:(y + 1) * TILE, x * TILE:(x + 1) * TILE], err_msg=f"1/{downsample} tile {x},{y}")
 
 
+@pytest.mark.parametrize("name", ["plain", "large"])
+def test_ndpi_tiles_match_openslide(app: Page, ndpis, name):
+    """Each level's screen tiles are its restart intervals decoded as OpenSlide decodes them, past 4 GB too; other focal planes are skipped."""
+    path, _ = ndpis[name]
+    reference = openslide.OpenSlide(path)
+    open_files(app, path)
+    assert app.evaluate("[slide.width, slide.height, slide.mpp]") == [*reference.dimensions, pytest.approx(0.25)]
+    for level, (width, height) in enumerate(reference.level_dimensions[:4 if name == "plain" else 3]):
+        columns, rows = -(-width // TILE), -(-height // TILE)
+        for x, y in {(0, 0), (columns // 2, rows // 2), (columns - 1, rows - 1)}:
+            got = read_tile(app, 2 ** level, x, y)
+            want = np.asarray(reference.read_region((x * TILE * 2 ** level, y * TILE * 2 ** level), level, got.shape[1::-1]))
+            np.testing.assert_array_equal(got[..., :3], want[..., :3], err_msg=f"1/{2 ** level} tile {x},{y}")
+
+
+def test_ndpi_partial_intervals_and_subsampled_chroma(app: Page, ndpis):
+    """Restart intervals cut by the slide's right and bottom edges are read too, found by their markers when the scanner did not list
+    them, and 4:2:0 JPEGs decode close to the scanned pixels."""
+    path, levels = ndpis["edges"]
+    open_files(app, path)
+    assert app.evaluate("[slide.width, slide.height]") == [2996, 2004]
+    for downsample, level in zip([1, 2], levels):
+        got = read_level(app, downsample)[:level.shape[0], :level.shape[1], :3].astype(int)
+        assert np.abs(got - level).mean() < 2, f"1/{downsample}"
+
+
+def test_ndpi_info_and_macro(app: Page, ndpis):
+    """Slide info says what the scanner wrote, and the macro photo opens full size as OpenSlide reads it."""
+    path, _ = ndpis["plain"]
+    reference = openslide.OpenSlide(path)
+    open_files(app, path)
+    rows = dict(app.evaluate("slide.metadata"))
+    assert rows["Format"] == "Hamamatsu NDPI, JPEG" and rows["Objective"] == "20×" and rows["Scanner"] == "Hamamatsu C13220"
+    assert rows["Levels"] == "4" and rows["Software"] == "NDP.scan 3.4.0"
+    app.evaluate("document.querySelector('details:not([hidden]) .associated').closest('details').open = true")
+    buttons = app.locator("details:not([hidden]) .associated button")
+    assert buttons.all_inner_texts() == ["macro"] == list(reference.associated_images)
+    buttons.first.click()
+    wait_for(app, "document.querySelector('#associated-view').open")
+    assert read_canvas(app).shape[1::-1] == reference.associated_images["macro"].size
+
+
 @pytest.mark.parametrize("name", ["grid", "stitched"])
 def test_mrxs_matches_openslide(app: Page, mrxs, name):
     folder = mrxs[name]

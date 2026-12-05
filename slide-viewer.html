@@ -218,10 +218,10 @@
     <div class="tabs" data-part="tabs" role="tablist" hidden></div>
     <button data-part="split" title="a second pane on the right, with its own slide, view and tools">Side by side</button>
     <button data-part="link" title="pan, zoom, rotate and flip both panes together">Link views</button>
-    <button data-part="open-slide" title="TIFF or SVS slides on this computer; they are read in place, never uploaded. For MRXS, use Open folder">Open slide</button>
-    <button data-part="open-slide-folder" title="every TIFF, SVS or MRXS slide in a folder, listed at once; each is read when picked. An MRXS slide is the folder beside its .mrxs file">Open folder</button>
+    <button data-part="open-slide" title="TIFF, SVS or NDPI slides on this computer; they are read in place, never uploaded. For MRXS, use Open folder">Open slide</button>
+    <button data-part="open-slide-folder" title="every TIFF, SVS, NDPI or MRXS slide in a folder, listed at once; each is read when picked. An MRXS slide is the folder beside its .mrxs file">Open folder</button>
   </div>
-  <p class="no-slides hud box" data-part="no-slides" hidden>Open a slide (.tiff, .svs, or an .mrxs folder) to start, or drop slides or folders anywhere.</p>
+  <p class="no-slides hud box" data-part="no-slides" hidden>Open a slide (.tiff, .svs, .ndpi, or an .mrxs folder) to start, or drop slides or folders anywhere.</p>
   <p class="loading hud box" data-part="loading" hidden></p>
   <div class="tools hud box" data-part="tools" role="toolbar" aria-label="tools" hidden>
     <button data-part="pan" class="active" title="move around: drag to pan, scroll or pinch to zoom"><svg class="ico" viewBox="0 0 20 20"><path d="M10 2v16M2 10h16M10 2 7.6 4.4M10 2l2.4 2.4M10 18l-2.4-2.4M10 18l2.4-2.4M2 10l2.4-2.4M2 10l2.4 2.4M18 10l-2.4-2.4M18 10l-2.4 2.4"/></svg>Pan</button>
@@ -320,7 +320,7 @@
   </dl>
   <p class="note keys">Keys work once the slide has been clicked. Each tool lists its own keys when picked.</p>
 </div>
-<input id="slide-file" type="file" accept=".tif,.tiff,.btf,.tf8,.svs,.mrxs" multiple hidden>
+<input id="slide-file" type="file" accept=".tif,.tiff,.btf,.tf8,.svs,.ndpi,.mrxs" multiple hidden>
 <input id="slide-folder" type="file" webkitdirectory hidden>
 <div id="drop" hidden><span>Drop slides or folders</span></div>
 <script src="https://cdn.jsdelivr.net/npm/openseadragon@5.0.1/build/openseadragon/openseadragon.min.js" integrity="sha384-Vh4b5HGyvDGMp6lVeYZe1zCqqyhS8oLTUC4SKIWmOuYH7nEuWiGIpSACopwLu9UD" crossorigin="anonymous"></script>
@@ -334,7 +334,7 @@ try {
   localStorage.setItem("disclaimer-seen", "1");
 } catch { disclaimer.showModal(); }
 const $ = id => document.getElementById(id);
-const isTIFF = name => /\.(tiff?|btf|tf8|svs)$/i.test(name);
+const isTIFF = name => /\.(tiff?|btf|tf8|svs|ndpi)$/i.test(name);  // TIFF-like single files
 
 // a TIFF on this computer, read in place: each screen tile is decoded from the finest stored level no finer than it needs.
 // Reduced levels come from OME-TIFF SubIFDs or from further images of the same shape; without them, zoomed-out views are slow
@@ -480,11 +480,11 @@ async function readRGBA(image, left, top, right, bottom) {
 // zoomed-out tiles each need many stored tiles of a small level; re-reading and decoding them per screen tile stalls WebKit.
 // Such a level is decoded once into a bitmap instead, kept for the last two slides shown (side-by-side compare)
 const overviewBitmaps = [];
-function overviewBitmap(image) {
+function overviewBitmap(image, readBitmap) {
   let entry = overviewBitmaps.find(entry => entry.image === image);
   if (!entry) {
     const [width, height] = [image.getWidth(), image.getHeight()];
-    entry = {image, bitmap: readRGBA(image, 0, 0, width, height).then(pixels => createImageBitmap(pixels))};
+    entry = {image, bitmap: readBitmap(image, 0, 0, width, height)};
     entry.bitmap.catch(() => overviewBitmaps.splice(overviewBitmaps.indexOf(entry), 1));
     overviewBitmaps.unshift(entry);
     overviewBitmaps.splice(2).forEach(({bitmap}) => bitmap.then(bitmap => bitmap.close(), () => {}));
@@ -510,6 +510,58 @@ function metadataRows({format, width, height, mpp, objective, levels, scanner, s
   ].filter(([, value]) => value);
 }
 
+// the screen tiles and region reads of a pyramid of stored levels ({image, downsample}, finest first), each from the finest level
+// no finer than it needs; readBitmap(image, left, top, right, bottom) returns that window of a stored level as a bitmap
+function pyramidSource(width, height, levels, readBitmap) {
+  const maxLevel = Math.ceil(Math.log2(Math.max(width, height)));
+  const source = new OpenSeadragon.TileSource({width, height, tileSize: TIFF_TILE, tileOverlap: 0, minLevel: 0, maxLevel});
+  const id = ++tiffCount;
+  source.getTileUrl = (level, x, y) => `tiff${id}/${level}/${x}/${y}`;  // only a cache key
+  source.downloadTileAbort = () => {};
+  source.downloadTileStart = async job => {
+    const [level, x, y] = job.src.split("/").slice(1).map(Number);
+    const downsample = 2 ** (maxLevel - level);
+    const {image, downsample: stored} = levels.findLast(({downsample: stored}) => stored <= downsample * 1.01) ?? levels[0];
+    const [x0, y0] = [x * TIFF_TILE * downsample, y * TIFF_TILE * downsample];
+    const [x1, y1] = [Math.min(width, x0 + TIFF_TILE * downsample), Math.min(height, y0 + TIFF_TILE * downsample)];
+    const [left, top] = [Math.floor(x0 / stored), Math.floor(y0 / stored)];
+    const right = Math.max(left + 1, Math.min(image.getWidth(), Math.round(x1 / stored)));
+    const bottom = Math.max(top + 1, Math.min(image.getHeight(), Math.round(y1 / stored)));
+    const [tileWidth, tileHeight] = [Math.ceil((x1 - x0) / downsample), Math.ceil((y1 - y0) / downsample)];
+    try {
+      if (image.getWidth() * image.getHeight() * 3 <= OVERVIEW_BYTES) {
+        const canvas = new OffscreenCanvas(tileWidth, tileHeight), context = canvas.getContext("2d");
+        context.imageSmoothingQuality = "high";
+        context.drawImage(await overviewBitmap(image, readBitmap), x0 / stored, y0 / stored, (x1 - x0) / stored, (y1 - y0) / stored, 0, 0, tileWidth, tileHeight);
+        return job.finish(canvas.transferToImageBitmap());
+      }
+      const bitmap = await readBitmap(image, left, top, right, bottom);
+      if (right - left === tileWidth && bottom - top === tileHeight) return job.finish(bitmap);
+      // between stored levels the read is scaled down on the canvas, which is faster than geotiff.js's resampling
+      const canvas = new OffscreenCanvas(tileWidth, tileHeight), context = canvas.getContext("2d");
+      context.imageSmoothingQuality = "high";
+      context.drawImage(bitmap, 0, 0, tileWidth, tileHeight);
+      bitmap.close();
+      job.finish(canvas.transferToImageBitmap());
+    } catch (error) {
+      job.finish(null, null, error.message);
+    }
+  };
+
+  // level-0 region [x0, x1) x [y0, y1) drawn into a context of the given size from the finest stored level no finer than needed
+  async function drawRegion(context, x0, y0, x1, y1, outWidth, outHeight) {
+    const scale = (x1 - x0) / outWidth;
+    const {image, downsample: stored} = levels.findLast(({downsample: stored}) => stored <= scale * 1.01) ?? levels[0];
+    const [left, top] = [Math.floor(x0 / stored), Math.floor(y0 / stored)];
+    const right = Math.max(left + 1, Math.min(image.getWidth(), Math.ceil(x1 / stored)));
+    const bottom = Math.max(top + 1, Math.min(image.getHeight(), Math.ceil(y1 / stored)));
+    const bitmap = await readBitmap(image, left, top, right, bottom);
+    context.drawImage(bitmap, (left * stored - x0) / scale, (top * stored - y0) / scale, (right - left) * stored / scale, (bottom - top) * stored / scale);
+    bitmap.close();
+  }
+  return {source, drawRegion};
+}
+
 async function openTIFF(file) {
   const tiff = await GeoTIFF.fromBlob(file);
   tiff.parser.eager = true;  // geotiff.js's lazy reads garble BigTIFF offset arrays
@@ -533,52 +585,7 @@ async function openTIFF(file) {
     .map(image => ({image, downsample: width / image.getWidth()}))
     .sort((a, b) => a.downsample - b.downsample);
 
-  const maxLevel = Math.ceil(Math.log2(Math.max(width, height)));
-  const source = new OpenSeadragon.TileSource({width, height, tileSize: TIFF_TILE, tileOverlap: 0, minLevel: 0, maxLevel});
-  const id = ++tiffCount;
-  source.getTileUrl = (level, x, y) => `tiff${id}/${level}/${x}/${y}`;  // only a cache key
-  source.downloadTileAbort = () => {};
-  source.downloadTileStart = async job => {
-    const [level, x, y] = job.src.split("/").slice(1).map(Number);
-    const downsample = 2 ** (maxLevel - level);
-    const {image, downsample: stored} = levels.findLast(({downsample: stored}) => stored <= downsample * 1.01) ?? levels[0];
-    const [x0, y0] = [x * TIFF_TILE * downsample, y * TIFF_TILE * downsample];
-    const [x1, y1] = [Math.min(width, x0 + TIFF_TILE * downsample), Math.min(height, y0 + TIFF_TILE * downsample)];
-    const [left, top] = [Math.floor(x0 / stored), Math.floor(y0 / stored)];
-    const right = Math.max(left + 1, Math.min(image.getWidth(), Math.round(x1 / stored)));
-    const bottom = Math.max(top + 1, Math.min(image.getHeight(), Math.round(y1 / stored)));
-    const [tileWidth, tileHeight] = [Math.ceil((x1 - x0) / downsample), Math.ceil((y1 - y0) / downsample)];
-    try {
-      if (image.getWidth() * image.getHeight() * 3 <= OVERVIEW_BYTES) {
-        const canvas = new OffscreenCanvas(tileWidth, tileHeight), context = canvas.getContext("2d");
-        context.imageSmoothingQuality = "high";
-        context.drawImage(await overviewBitmap(image), x0 / stored, y0 / stored, (x1 - x0) / stored, (y1 - y0) / stored, 0, 0, tileWidth, tileHeight);
-        return job.finish(canvas.transferToImageBitmap());
-      }
-      const bitmap = await createImageBitmap(await readRGBA(image, left, top, right, bottom));
-      if (right - left === tileWidth && bottom - top === tileHeight) return job.finish(bitmap);
-      // between stored levels the read is scaled down on the canvas, which is faster than geotiff.js's resampling
-      const canvas = new OffscreenCanvas(tileWidth, tileHeight), context = canvas.getContext("2d");
-      context.imageSmoothingQuality = "high";
-      context.drawImage(bitmap, 0, 0, tileWidth, tileHeight);
-      bitmap.close();
-      job.finish(canvas.transferToImageBitmap());
-    } catch (error) {
-      job.finish(null, null, error.message);
-    }
-  };
-
-  // level-0 region [x0, x1) x [y0, y1) drawn into a context of the given size from the finest stored level no finer than needed
-  async function drawRegion(context, x0, y0, x1, y1, outWidth, outHeight) {
-    const scale = (x1 - x0) / outWidth;
-    const {image, downsample: stored} = levels.findLast(({downsample: stored}) => stored <= scale * 1.01) ?? levels[0];
-    const [left, top] = [Math.floor(x0 / stored), Math.floor(y0 / stored)];
-    const right = Math.max(left + 1, Math.min(image.getWidth(), Math.ceil(x1 / stored)));
-    const bottom = Math.max(top + 1, Math.min(image.getHeight(), Math.ceil(y1 / stored)));
-    const bitmap = await createImageBitmap(await readRGBA(image, left, top, right, bottom));
-    context.drawImage(bitmap, (left * stored - x0) / scale, (top * stored - y0) / scale, (right - left) * stored / scale, (bottom - top) * stored / scale);
-    bitmap.close();
-  }
+  const {source, drawRegion} = pyramidSource(width, height, levels, async (...window) => createImageBitmap(await readRGBA(...window)));
 
   // microns per px from the TIFF resolution tags (unit 2 = inch, 3 = cm), for the magnification readout
   const directory = full.fileDirectory;
@@ -604,6 +611,178 @@ async function openTIFF(file) {
     software: tag("Software") ?? (aperio && description.split(/\r?\n/)[0].trim()),
   });
   return {width, height, mpp: aperioMpp ?? mpp, metadata, drawRegion, source};
+}
+
+// a Hamamatsu NDPI slide is a classic TIFF whose offsets reach past 4 GB: each directory's next offset is 8 bytes, and after it come the
+// high 4 bytes of every entry's value or offset. Each level is one JPEG strip with restart markers, the scanner's MCU starts tag saying
+// where each restart interval begins. A block of whole intervals is read as a JPEG of its own: the strip's header with the block's size,
+// then the intervals' data rejoined with renumbered restart markers. The layout follows OpenSlide's hamamatsu reader
+const NDPI_BLOCK = 512;  // px a decoded block of restart intervals spans, at least
+const DECODED_BLOCKS = 64;  // ~1 MB each
+const decodedBlocks = new Map();
+const NDPI_TYPE_SIZES = {1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 6: 1, 7: 1, 8: 2, 9: 4, 10: 8, 11: 4, 12: 8, 16: 8};
+async function readNDPIDirectories(file) {
+  const read = async (offset, length) => new DataView(await file.slice(offset, offset + length).arrayBuffer());
+  const header = await read(0, 16);
+  const little = header.getUint16(0) === 0x4949;
+  if (header.getUint16(2, little) !== 42) return null;
+  const u64 = (view, at) => view.getUint32(at, little) + view.getUint32(at + 4, little) * 2 ** 32;
+  const directories = [];
+  for (let offset = u64(header, 4), seen = new Set(); offset && !seen.has(offset) && directories.length < 256; ) {
+    seen.add(offset);
+    const count = (await read(offset, 2)).getUint16(0, little);
+    const view = await read(offset + 2, count * 16 + 8);
+    const tags = new Map();
+    await Promise.all(Array.from({length: count}, async (_, i) => {
+      const [tag, type, n] = [view.getUint16(i * 12, little), view.getUint16(i * 12 + 2, little), view.getUint32(i * 12 + 4, little)];
+      const size = NDPI_TYPE_SIZES[type];
+      if (!size) return;
+      const high = view.getUint32(count * 12 + 8 + i * 4, little);
+      const inline = size * n <= 4 && type !== 2;
+      if (inline && high && (type === 4 || type === 9)) return tags.set(tag, [view.getUint32(i * 12 + 8, little) + high * 2 ** 32]);
+      const values = inline ? new DataView(view.buffer, i * 12 + 8, 4) : await read(view.getUint32(i * 12 + 8, little) + high * 2 ** 32, size * n);
+      if (type === 2) return tags.set(tag, new TextDecoder().decode(new Uint8Array(values.buffer, values.byteOffset, n)).replace(/\0[^]*$/, "").trim());
+      const value = j => ({
+        1: () => values.getUint8(j), 3: () => values.getUint16(j * 2, little), 4: () => values.getUint32(j * 4, little),
+        5: () => values.getUint32(j * 8, little) / values.getUint32(j * 8 + 4, little), 6: () => values.getInt8(j), 7: () => values.getUint8(j),
+        8: () => values.getInt16(j * 2, little), 9: () => values.getInt32(j * 4, little), 10: () => values.getInt32(j * 8, little) / values.getInt32(j * 8 + 4, little),
+        11: () => values.getFloat32(j * 4, little), 12: () => values.getFloat64(j * 8, little), 16: () => Number(values.getBigUint64(j * 8, little)),
+      })[type]();
+      tags.set(tag, Array.from({length: n}, (_, j) => value(j)));
+    }));
+    directories.push(tags);
+    offset = u64(view, count * 12);
+  }
+  return directories;
+}
+
+// a level's JPEG header and how its restart intervals tile it
+async function ndpiLevel(file, tags) {
+  const [start, length] = [tags.get(273)[0], tags.get(279)[0]];
+  const bytes = new Uint8Array(await file.slice(start, start + Math.min(length, 1 << 20)).arrayBuffer());
+  let [pos, sof, interval, headerLength, mcuWidth, mcuHeight, jpegWidth, jpegHeight] = [2, -1, 0, 0, 8, 8, 0, 0];
+  while (pos + 4 <= bytes.length && !headerLength) {
+    if (bytes[pos] !== 0xff) throw new Error("NDPI level is not a JPEG");
+    const marker = bytes[pos + 1], segment = bytes[pos + 2] << 8 | bytes[pos + 3];
+    if (marker === 0xff) { pos++; continue; }
+    if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
+      sof = marker === 0xc0 || marker === 0xc1 ? pos : -2;  // only baseline and extended JPEGs are cut into intervals here
+      [jpegHeight, jpegWidth] = [bytes[pos + 5] << 8 | bytes[pos + 6], bytes[pos + 7] << 8 | bytes[pos + 8]];
+      const components = bytes[pos + 9];
+      if (components > 1) for (let c = 0; c < components; c++) {
+        mcuWidth = Math.max(mcuWidth, 8 * (bytes[pos + 11 + c * 3] >> 4));
+        mcuHeight = Math.max(mcuHeight, 8 * (bytes[pos + 11 + c * 3] & 15));
+      }
+    }
+    if (marker === 0xdd) interval = bytes[pos + 4] << 8 | bytes[pos + 5];
+    if (marker === 0xda) headerLength = pos + 2 + segment;
+    pos += 2 + segment;
+  }
+  if (!headerLength) throw new Error("NDPI level has no JPEG header");
+  const [width, height] = [tags.get(256)[0], tags.get(257)[0]];
+  const level = {file, start, length, width, height, key: `ndpi${++imageCount}`, getWidth: () => level.width, getHeight: () => level.height};
+  const across = Math.ceil(width / mcuWidth) / interval, down = Math.ceil(height / mcuHeight);
+  if (!interval || sof < 0 || !Number.isInteger(across) || across * down < 2) {
+    // one block, the whole strip. As in OpenSlide, the JPEG's size wins when the TIFF's disagrees, as it may at high downsamples
+    if (jpegWidth && jpegHeight) [level.width, level.height] = [jpegWidth, jpegHeight];
+    return Object.assign(level, {tileWidth: level.width, tileHeight: level.height, across: 1, down: 1, blockColumns: 1, blockRows: 1});
+  }
+  Object.assign(level, {header: bytes.slice(0, headerLength), sof, tileWidth: mcuWidth * interval, tileHeight: mcuHeight, across, down});
+  level.blockColumns = Math.ceil(NDPI_BLOCK / level.tileWidth);
+  level.blockRows = Math.ceil(NDPI_BLOCK / level.tileHeight);
+  // the scanner's MCU starts, relative to the strip; checked against the restart markers they should follow, else found by scanning for them
+  const [low, high] = [tags.get(65426), tags.get(65432)];
+  let starts = low?.length === across * down ? low.map((value, i) => value + (high?.length === low.length ? high[i] * 2 ** 32 : 0)) : null;
+  if (starts) {
+    const checks = [...new Set([1, starts.length >> 1, starts.length - 1])];
+    const markers = await Promise.all(checks.map(i => file.slice(start + starts[i] - 2, start + starts[i]).arrayBuffer().then(buffer => new Uint8Array(buffer))));
+    if (markers.some(([ff, rst]) => ff !== 0xff || rst < 0xd0 || rst > 0xd7)) starts = null;
+  }
+  if (starts) starts[0] = headerLength;  // the first interval starts where the header ends
+  level.starts = starts ?? await scanRestartMarkers(file, start, length, headerLength, across * down);
+  return level;
+}
+async function scanRestartMarkers(file, start, length, headerLength, count) {
+  const starts = [headerLength];
+  const CHUNK = 1 << 24;
+  let previous = 0;
+  for (let offset = headerLength; offset < length && starts.length < count; offset += CHUNK) {
+    const bytes = new Uint8Array(await file.slice(start + offset, start + Math.min(length, offset + CHUNK)).arrayBuffer());
+    for (let i = 0; i < bytes.length; i++) {
+      if ((i ? bytes[i - 1] : previous) === 0xff && bytes[i] >= 0xd0 && bytes[i] <= 0xd7) starts.push(offset + i + 1);
+    }
+    previous = bytes[bytes.length - 1];
+  }
+  if (starts.length < count) throw new Error("NDPI level has fewer restart markers than its size needs");
+  return starts.slice(0, count);
+}
+
+// block (bx, by) of a level, a JPEG of its own decoded once; the last ones decoded are kept, as neighbouring screen tiles share them
+function ndpiBlock(level, bx, by) {
+  const key = `${level.key}/${bx}/${by}`;
+  let block = decodedBlocks.get(key);
+  decodedBlocks.delete(key);
+  block ??= (() => {
+    const {file, start, length, header, sof, starts, tileWidth, tileHeight, across, down, blockColumns, blockRows} = level;
+    if (!header) return createImageBitmap(file.slice(start, start + length, "image/jpeg"), {colorSpaceConversion: "none"});
+    const [c0, r0] = [bx * blockColumns, by * blockRows];
+    const [c1, r1] = [Math.min(across, c0 + blockColumns), Math.min(down, r0 + blockRows)];
+    const [width, height] = [Math.min(level.width, c1 * tileWidth) - c0 * tileWidth, Math.min(level.height, r1 * tileHeight) - r0 * tileHeight];
+    const head = header.slice();
+    head.set([height >> 8, height & 255, width >> 8, width & 255], sof + 5);
+    const parts = [head];
+    for (let r = r0, n = 0; r < r1; r++)
+      for (let c = c0; c < c1; c++, n++) {
+        const i = r * across + c;
+        if (n) parts.push(new Uint8Array([0xff, 0xd0 + (n - 1) % 8]));
+        parts.push(file.slice(start + starts[i], start + (i + 1 < starts.length ? starts[i + 1] - 2 : length)));
+      }
+    parts.push(new Uint8Array([0xff, 0xd9]));
+    return createImageBitmap(new Blob(parts, {type: "image/jpeg"}), {colorSpaceConversion: "none"});
+  })();
+  block.catch(() => decodedBlocks.delete(key));
+  decodedBlocks.set(key, block);
+  if (decodedBlocks.size > DECODED_BLOCKS) decodedBlocks.delete(decodedBlocks.keys().next().value);
+  return block;
+}
+// a level's pixels in [left, right) x [top, bottom), pieced together from the blocks they fall in
+async function readNDPI(level, left, top, right, bottom) {
+  const [blockWidth, blockHeight] = [level.tileWidth * level.blockColumns, level.tileHeight * level.blockRows];
+  const canvas = new OffscreenCanvas(right - left, bottom - top), context = canvas.getContext("2d");
+  const reads = [];
+  for (let by = Math.floor(top / blockHeight); by * blockHeight < bottom; by++)
+    for (let bx = Math.floor(left / blockWidth); bx * blockWidth < right; bx++)
+      reads.push(ndpiBlock(level, bx, by).then(bitmap => context.drawImage(bitmap, bx * blockWidth - left, by * blockHeight - top)));
+  await Promise.all(reads);
+  return canvas.transferToImageBitmap();
+}
+
+async function openNDPI(file) {
+  const directories = await readNDPIDirectories(file);
+  if (!directories?.[0]?.has(65420)) return openTIFF(file);  // named .ndpi, but a plain TIFF
+  // pyramid levels have a source lens (objective) above 0; other focal planes and the slide's macro (-1) and map (-2) photos are left out
+  const lens = tags => tags.get(65421)?.[0] ?? 0;
+  const pyramid = directories.filter(tags => lens(tags) > 0 && (tags.get(65424)?.[0] ?? 0) === 0);
+  if (!pyramid.length) throw new Error("NDPI file has no pyramid levels");
+  const stored = (await Promise.all(pyramid.map(tags => ndpiLevel(file, tags)))).sort((a, b) => b.width - a.width);
+  const [width, height] = [stored[0].width, stored[0].height];
+  const levels = stored
+    .filter(image => Math.abs(image.height - height * image.width / width) < 2)
+    .map(image => ({image, downsample: width / image.width}));
+  const {source, drawRegion} = pyramidSource(width, height, levels, readNDPI);
+
+  const tags = pyramid.find(tags => tags.get(256)[0] === width) ?? pyramid[0];
+  const pxPerUnit = tags.get(282)?.[0] ?? 0, unit = tags.get(296)?.[0] ?? 2;
+  const hasMpp = pxPerUnit > 1 && unit > 1;
+  const mpp = hasMpp ? (unit === 3 ? 1e4 : 25400) / pxPerUnit : null;
+  const text = tag => typeof tags.get(tag) === "string" && tags.get(tag) || null;
+  const metadata = metadataRows({
+    format: "Hamamatsu NDPI, JPEG", width, height, mpp, levels: levels.length, bytes: file.size,
+    objective: lens(tags), scanner: [text(271), text(272)].filter(Boolean).join(" "), scanned: text(306), software: text(305),
+  });
+  const macro = directories.find(tags => lens(tags) === -1 && tags.has(273));
+  const associated = macro ? [["macro", file.slice(macro.get(273)[0], macro.get(273)[0] + macro.get(279)[0], "image/jpeg")]] : [];
+  return {width, height, mpp, metadata, associated, drawRegion, source};
 }
 
 // a MIRAX (3DHistech .mrxs) slide is a folder: Slidedat.ini, Index.dat and Data*.dat files holding one JPEG, PNG or BMP per camera image
@@ -810,7 +989,7 @@ async function openMRXS(folder) {
 
 // slides are listed at once, and each is read when first shown
 const slideName = file => file.name.replace(/\.[^.]+$/, "").replace(/\.ome$/i, "");
-const openEntry = entry => entry.opening ??= (entry.mrxs ? openMRXS(entry.mrxs) : openTIFF(entry.file)).then(opened => Object.assign(entry, opened));
+const openEntry = entry => entry.opening ??= (entry.mrxs ? openMRXS(entry.mrxs) : /\.ndpi$/i.test(entry.file.name) ? openNDPI(entry.file) : openTIFF(entry.file)).then(opened => Object.assign(entry, opened));
 // an MRXS slide is the folder holding Slidedat.ini, named after it; the .mrxs file beside that folder is not needed
 const hasSlidedat = files => files.some(file => file.name.toLowerCase() === "slidedat.ini");
 const mrxsEntry = (name, files) => ({name, mrxs: new Map(files.map(file => [file.name.toLowerCase(), file]))});
@@ -2329,7 +2508,7 @@ function addSlideFiles(files, from, mrxsEntries = [], pane = activePane) {
   const added = [...files.filter(file => isTIFF(file.name)).map(file => ({name: slideName(file), file})), ...mrxsEntries];
   if (!added.length) {
     const mrxs = files.find(file => /\.mrxs$/i.test(file.name));
-    pane.setLoading(from || mrxs ? (mrxs ? `an MRXS slide is a folder: use Open folder on the folder holding ${mrxs.name} and its ${slideName(mrxs)} folder` : `no TIFF, SVS or MRXS slides in ${from}`) : "");
+    pane.setLoading(from || mrxs ? (mrxs ? `an MRXS slide is a folder: use Open folder on the folder holding ${mrxs.name} and its ${slideName(mrxs)} folder` : `no TIFF, SVS, NDPI or MRXS slides in ${from}`) : "");
     return;
   }
   for (const entry of added) {
@@ -2354,7 +2533,7 @@ async function openFolder() {
     const folder = await showDirectoryPicker();
     const [files, mrxs] = [[], []];
     for await (const entry of folder.values()) {
-      if (entry.kind === "file" && /\.(tiff?|btf|tf8|svs|mrxs)$/i.test(entry.name) || entry.name.toLowerCase() === "slidedat.ini") files.push(await entry.getFile());
+      if (entry.kind === "file" && /\.(tiff?|btf|tf8|svs|ndpi|mrxs)$/i.test(entry.name) || entry.name.toLowerCase() === "slidedat.ini") files.push(await entry.getFile());
       else if (entry.kind === "directory" && await entry.getFileHandle("Slidedat.ini").then(() => true, () => false)) mrxs.push(mrxsEntry(entry.name, await handleFiles(entry)));
     }
     if (hasSlidedat(files)) mrxs.push(mrxsEntry(folder.name, await handleFiles(folder)));  // the MRXS folder itself was picked
