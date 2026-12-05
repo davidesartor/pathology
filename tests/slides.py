@@ -570,3 +570,92 @@ def write_sakura(path: Path, image: UInt8[np.ndarray, "H W 3"], levels: int, til
     db.commit()
     db.close()
     return pyramid
+
+
+def write_czi(path: Path, scenes: list[tuple[UInt8[np.ndarray, "H W 3"], tuple[int, int]]], levels: int, tile: int = 256,
+              compression: str = "zstd1", overlap: int = 0, mpp: float = 0.25, label: np.ndarray | None = None,
+              macro: np.ndarray | None = None) -> None:
+    """Zeiss CZI: each scene (image, slide position of its top-left px, which may be negative) cut into BGR tiles that overlap by
+    `overlap` px, later tiles drawn over earlier ones, with each pyramid level's tiles listed as subblocks downsampled by 2 ** level.
+    `compression` is "raw", "zstd0" or "zstd1" (with a 3-byte header). The label is a JPG attachment, the macro a CZI of its own."""
+    import imagecodecs
+
+    def segment(name: str, data: bytes) -> bytes:
+        used = len(data)
+        data += bytes(-len(data) % 32)
+        return name.encode().ljust(16, b"\0") + struct.pack("<qq", len(data), used) + data
+
+    def entry(pixels: np.ndarray, x: int, y: int, downsample: int, scene: int, m: int, codec: int, position: int) -> bytes:
+        height, width = pixels.shape[:2]
+        dims = [(b"X", x, width * downsample, width), (b"Y", y, height * downsample, height), (b"C", 0, 1, 1), (b"S", scene, 1, 1), (b"M", m, 1, 1)]
+        return (b"DV" + struct.pack("<iqiibx4si", 3, position, 0, codec, 2 if downsample > 1 else 0, bytes(4), len(dims))
+                + b"".join(name.ljust(4, b"\0") + struct.pack("<iifi", start, size, float(start), stored) for name, start, size, stored in dims))
+
+    def encode(pixels: np.ndarray, how: str) -> tuple[int, bytes]:
+        raw = np.ascontiguousarray(pixels[..., ::-1]).tobytes()
+        if how == "raw":
+            return 0, raw
+        if how == "zstd0":
+            return 5, imagecodecs.zstd_encode(raw)
+        return 6, bytes([3, 1, 0]) + imagecodecs.zstd_encode(raw)
+
+    def czi(tiles: list[tuple[np.ndarray, int, int, int, int, int]], how: str, xml: str, attachments: list[tuple[str, str, bytes]]) -> bytes:
+        """tiles: (pixels, x, y, downsample, scene, m); attachments: (name, type, data). An embedded CZI counts positions from its start."""
+        out = bytearray(segment("ZISRAWFILE", bytes(512)))
+        entries = []
+        for pixels, x, y, downsample, scene, m in tiles:
+            codec, data = encode(pixels, how)
+            dv = entry(pixels, x, y, downsample, scene, m, codec, len(out))
+            head = struct.pack("<iiq", 0, 0, len(data)) + dv
+            out += segment("ZISRAWSUBBLOCK", head.ljust(max(256, len(head)), b"\0") + data)
+            entries.append(dv)
+        metadata_at = len(out)
+        xml_bytes = xml.encode()
+        out += segment("ZISRAWMETADATA", struct.pack("<ii", len(xml_bytes), 0).ljust(256, b"\0") + xml_bytes)
+        attachment_entries = []
+        for name, kind, data in attachments:
+            a1 = b"A1" + bytes(10) + struct.pack("<qi", len(out), 0) + bytes(16) + kind.encode().ljust(8, b"\0") + name.encode().ljust(80, b"\0")
+            out += segment("ZISRAWATTACH", (struct.pack("<i", len(data)) + bytes(12) + a1).ljust(256, b"\0") + data)
+            attachment_entries.append(a1)
+        attachments_at = len(out) if attachments else 0
+        if attachments:
+            out += segment("ZISRAWATTDIR", struct.pack("<i", len(attachments)).ljust(256, b"\0") + b"".join(attachment_entries))
+        directory_at = len(out)
+        out += segment("ZISRAWDIRECTORY", struct.pack("<i", len(entries)).ljust(128, b"\0") + b"".join(entries))
+        header = struct.pack("<iiii16s16siqqiq", 1, 0, 0, 0, bytes(16), bytes(16), 0, directory_at, metadata_at, 0, attachments_at)
+        out[32:32 + len(header)] = header
+        return bytes(out)
+
+    tiles = []
+    left = min(x for _, (x, _) in scenes)
+    top = min(y for _, (_, y) in scenes)
+    width = max(x + image.shape[1] for image, (x, _) in scenes) - left
+    height = max(y + image.shape[0] for image, (_, y) in scenes) - top
+    m = 0
+    for scene, (image, (x0, y0)) in enumerate(scenes):
+        pixels = image
+        for level in range(levels):
+            downsample = 2 ** level
+            step = tile - (overlap if level == 0 else 0)
+            for y in range(0, pixels.shape[0], step):
+                for x in range(0, pixels.shape[1], step):
+                    piece = pixels[y:y + tile, x:x + tile]
+                    tiles.append((piece, x0 + x * downsample, y0 + y * downsample, downsample, scene, m))
+                    m += 1
+            pixels = halve(pixels)
+    xml = f"""<ImageDocument><Metadata>
+<Information><Image><SizeX>{width}</SizeX><SizeY>{height}</SizeY><SizeC>1</SizeC><SizeS>{len(scenes)}</SizeS>
+<ObjectiveSettings><ObjectiveRef Id="Objective:1"/></ObjectiveSettings></Image>
+<Instrument><Microscopes><Microscope Id="Microscope:1" Name="Axioscan 7"/></Microscopes>
+<Objectives><Objective Id="Objective:1" Name="Plan-Apochromat 20x/0.8"><NominalMagnification>20</NominalMagnification></Objective></Objectives></Instrument>
+<Document><Name>Z-1</Name><CreationDate>2024-03-29T18:11:10</CreationDate></Document>
+<Application><Name>ZEN (blue edition)</Name><Version>3.5</Version></Application></Information>
+<Scaling><Items><Distance Id="X"><Value>{mpp * 1e-6}</Value></Distance><Distance Id="Y"><Value>{mpp * 1e-6}</Value></Distance></Items></Scaling>
+</Metadata></ImageDocument>"""
+    attachments = []
+    if label is not None:
+        attachments.append(("Label", "JPG", jpeg(label)))
+    if macro is not None:
+        embedded_xml = f"<ImageDocument><Metadata><Information><Image><SizeX>{macro.shape[1]}</SizeX><SizeY>{macro.shape[0]}</SizeY></Image></Information></Metadata></ImageDocument>"
+        attachments.append(("SlidePreview", "CZI", czi([(macro, 0, 0, 1, 0, 0)], "raw", embedded_xml, [])))
+    path.write_bytes(czi(tiles, compression, xml, attachments))

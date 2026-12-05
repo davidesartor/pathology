@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 from playwright.sync_api import Page
 
-from slides import pattern, write_dicom, write_sakura, write_vms, write_vmu, write_leica, write_mrxs, write_ndpi, write_philips, write_tiff, write_ventana
+from slides import pattern, write_dicom, write_sakura, write_czi, write_vms, write_vmu, write_leica, write_mrxs, write_ndpi, write_philips, write_tiff, write_ventana
 
 ROOT = Path(__file__).parent.parent
 PAGES = ["slide-viewer.html", "slide-annotator.html"]
@@ -184,6 +184,17 @@ def sakura(tmp_path_factory) -> dict[str, Path]:
     write_sakura(folder / "indexed.svslide", pattern(700, 1000, 16), 3, focal_planes=3, missing={(1, 1)}, **photos)
     write_sakura(folder / "scanned.svslide", pattern(700, 1000, 16), 3, index=False, page_size=4096, **photos)
     return {"indexed": folder / "indexed.svslide", "scanned": folder / "scanned.svslide"}
+
+
+@pytest.fixture(scope="session")
+def czis(tmp_path_factory) -> dict[str, Path]:
+    """Zeiss CZIs of two scenes, at negative slide positions, whose overlapping tiles are drawn in order: uncompressed, and Zstandard
+    with no header and with the 3-byte header; with a JPG label and a macro stored as a CZI of its own."""
+    folder = tmp_path_factory.mktemp("czi")
+    scenes = [(pattern(600, 800, 20), (-5000, 3000)), (pattern(400, 512, 21), (-4000, 3300))]
+    for how in ["raw", "zstd0", "zstd1"]:
+        write_czi(folder / f"{how}.czi", scenes, 3, compression=how, overlap=16, label=pattern(60, 100, 22), macro=pattern(80, 200, 23))
+    return {how: folder / f"{how}.czi" for how in ["raw", "zstd0", "zstd1"]}
 
 
 @pytest.fixture(scope="session")

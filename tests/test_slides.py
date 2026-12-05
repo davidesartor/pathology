@@ -126,6 +126,20 @@ def test_sakura_matches_openslide(app: Page, sakura, name):
     assert_tiles_match_openslide(app, reference, 0)
 
 
+@pytest.mark.parametrize("name", ["raw", "zstd0", "zstd1"])
+def test_czi_matches_openslide(app: Page, czis, name):
+    """A Zeiss CZI reads as OpenSlide reads it: each level's subblocks placed from the top-left scene, frontmost last, with the label
+    and the macro, which is a CZI inside the file."""
+    path = czis[name]
+    reference = openslide.OpenSlide(path)
+    open_files(app, path)
+    assert app.evaluate("[slide.width, slide.height, slide.mpp]") == [*reference.dimensions, pytest.approx(0.25)]
+    assert sorted(app.evaluate("slide.associated.map(([name]) => name)")) == sorted(reference.associated_images)
+    rows = dict(app.evaluate("slide.metadata"))
+    assert rows["Format"].startswith("Zeiss CZI") and rows["Levels"] == "3" and rows["Objective"] == "20×" and rows["Scanner"] == "Axioscan 7"
+    assert_tiles_match_openslide(app, reference, 0)
+
+
 @pytest.mark.parametrize("name", ["plain", "large"])
 def test_ndpi_tiles_match_openslide(app: Page, ndpis, name):
     """Each level's screen tiles are its restart intervals decoded as OpenSlide decodes them, past 4 GB too; other focal planes are skipped."""
