@@ -238,10 +238,10 @@
   <div id="slidebar" class="hud box">
     <div id="tabs" role="tablist" hidden></div>
     <select id="compare" aria-label="side by side with" title="a second slide on the right, panned and zoomed together; layers are drawn on both"></select>
-    <button id="open-slide" title="TIFF (including Philips), SVS, NDPI, SCN or BIF slides, or a DICOM slide's .dcm files, on this computer; they are read in place, never uploaded. For MRXS, use Open folder">Open slide</button>
-    <button id="open-slide-folder" title="every TIFF, SVS, NDPI, SCN, BIF, MRXS or DICOM slide in a folder, listed at once; each is read when picked. An MRXS slide is the folder beside its .mrxs file, a DICOM slide the folder of its .dcm files">Open folder</button>
+    <button id="open-slide" title="TIFF (including Philips), SVS, NDPI, SCN, BIF or SVSlide slides, or a DICOM slide's .dcm files, on this computer; they are read in place, never uploaded. For MRXS, use Open folder">Open slide</button>
+    <button id="open-slide-folder" title="every TIFF, SVS, NDPI, SCN, BIF, SVSlide, MRXS, VMS, VMU or DICOM slide in a folder, listed at once; each is read when picked. An MRXS slide is the folder beside its .mrxs file, a DICOM slide the folder of its .dcm files">Open folder</button>
   </div>
-  <p id="no-slides" class="hud box" hidden>Open a slide (.tiff, .svs, .ndpi, .scn, .bif, or an .mrxs or DICOM folder) to start, or drop slides, GeoJSON files or folders anywhere.</p>
+  <p id="no-slides" class="hud box" hidden>Open a slide (.tiff, .svs, .ndpi, .scn, .bif, .svslide, or an .mrxs, VMS or DICOM folder) to start, or drop slides, GeoJSON files or folders anywhere.</p>
   <p id="loading" class="hud box" hidden></p>
   <p id="hint" class="hud box note" hidden>zoom in for nucleus outlines</p>
   <div id="tools" class="hud box" role="toolbar" aria-label="tools" hidden>
@@ -352,7 +352,7 @@
       <p id="drop-hint" class="note">Slides, GeoJSON files and folders can also be dropped anywhere.</p>
     </div>
     <details id="metadata" hidden><summary>Slide info</summary><table></table><div class="associated" id="associated"></div></details>
-    <input id="slide-file" type="file" accept=".tif,.tiff,.btf,.tf8,.svs,.ndpi,.scn,.bif,.mrxs,.dcm" multiple hidden>
+    <input id="slide-file" type="file" accept=".tif,.tiff,.btf,.tf8,.svs,.ndpi,.scn,.bif,.svslide,.mrxs,.dcm,.vms,.vmu" multiple hidden>
     <input id="slide-folder" type="file" webkitdirectory hidden>
     <input id="files" type="file" accept=".geojson,.json" multiple hidden>
     <input id="folder" type="file" webkitdirectory hidden>
@@ -1142,7 +1142,7 @@ const WATCH_INTERVAL_MS = 5000;
 const $ = id => document.getElementById(id);
 const stem = filename => filename.replace(/\.(geo)?json$/i, "");
 const isGeoJSON = name => /\.(geo)?json$/i.test(name);
-const isTIFF = name => /\.(tiff?|btf|tf8|svs|ndpi|scn|bif)$/i.test(name);  // TIFF-like single files
+const isTIFF = name => /\.(tiff?|btf|tf8|svs|ndpi|scn|bif|svslide)$/i.test(name);  // TIFF-like single files
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 const viewerOptions = {
@@ -1684,6 +1684,35 @@ async function leicaTIFF(images, xml) {
     scanned: childText(main[0].node, "creationDate"),
   };
 }
+// a copy of a level `factor` times smaller, made once when first read, by reading the level a piece at a time: zoomed-out views of
+// slides whose smallest stored level is large use it, rather than reading most of that level for each screen tile
+function reducedLevel(image, factor) {
+  const [width, height] = [Math.ceil(image.getWidth() / factor), Math.ceil(image.getHeight() / factor)];
+  const STEP = 512 * factor;
+  let whole = null;
+  const make = async () => {
+    const canvas = new OffscreenCanvas(width, height), context = canvas.getContext("2d");
+    context.imageSmoothingQuality = "high";
+    for (let y = 0; y < image.getHeight(); y += STEP)
+      for (let x = 0; x < image.getWidth(); x += STEP) {
+        const [x1, y1] = [Math.min(image.getWidth(), x + STEP), Math.min(image.getHeight(), y + STEP)];
+        const bitmap = await readLevel(image, x, y, x1, y1);
+        context.drawImage(bitmap, x / factor, y / factor, (x1 - x) / factor, (y1 - y) / factor);
+        bitmap.close();
+      }
+    return canvas.transferToImageBitmap();
+  };
+  return {
+    getWidth: () => width, getHeight: () => height,
+    async read(left, top, right, bottom) {
+      whole ??= make();
+      whole.catch(() => { whole = null; });
+      const canvas = new OffscreenCanvas(right - left, bottom - top);
+      canvas.getContext("2d").drawImage(await whole, left, top, right - left, bottom - top, 0, 0, right - left, bottom - top);
+      return canvas.transferToImageBitmap();
+    },
+  };
+}
 // a level made of stored levels (TIFF directories, JPEGs) placed at whole px offsets on a blank (white) slide
 function compositeLevel(width, height, areas) {
   return {
@@ -1986,9 +2015,9 @@ async function scanRestartMarkers(file, start, length, headerLength, count) {
   let previous = 0;
   for (let offset = headerLength; offset < length && starts.length < count; offset += CHUNK) {
     const bytes = new Uint8Array(await file.slice(start + offset, start + Math.min(length, offset + CHUNK)).arrayBuffer());
-    for (let i = 0; i < bytes.length; i++) {
-      if ((i ? bytes[i - 1] : previous) === 0xff && bytes[i] >= 0xd0 && bytes[i] <= 0xd7) starts.push(offset + i + 1);
-    }
+    if (previous === 0xff && bytes[0] >= 0xd0 && bytes[0] <= 0xd7) starts.push(offset + 1);
+    for (let i = bytes.indexOf(0xff); i >= 0 && i + 1 < bytes.length; i = bytes.indexOf(0xff, i + 1))
+      if (bytes[i + 1] >= 0xd0 && bytes[i + 1] <= 0xd7) starts.push(offset + i + 2);
     previous = bytes[bytes.length - 1];
   }
   if (starts.length < count) throw new Error("JPEG has fewer restart markers than its size needs");
@@ -2544,19 +2573,364 @@ async function openDICOM(files) {
   return {width, height, mpp, metadata, associated, inferenceMpp: mpp, image: regionReader(drawRegion), drawRegion, source};
 }
 
+// Hamamatsu VMS and VMU slides: an index file (.vms, .vmu) naming the full-resolution images (a grid of them in VMS), a map image at low
+// resolution and a macro photo, all in one folder. VMS images are JPEGs read in blocks of restart intervals, as NDPI levels are; VMU images
+// are NGR files: 12-bit RGB in 16-bit samples, stored in columns. Other focal planes are left out. The layout follows OpenSlide's hamamatsu reader
+async function ngrLevel(file) {
+  const head = new DataView(await file.slice(0, 28).arrayBuffer());
+  if (head.byteLength < 28 || head.getUint8(0) !== 71 || head.getUint8(1) !== 78) throw new Error(`${file.name} is not an NGR image`);
+  const [width, height, columnWidth, start] = [head.getInt32(4, true), head.getInt32(8, true), head.getInt32(12, true), head.getInt32(24, true)];
+  if (width <= 0 || height <= 0 || columnWidth <= 0 || start <= 0) throw new Error(`${file.name} has a bad NGR header`);
+  return {
+    getWidth: () => width, getHeight: () => height,
+    async read(left, top, right, bottom) {
+      const [outWidth, outHeight] = [right - left, bottom - top];
+      const rgba = new Uint8ClampedArray(outWidth * outHeight * 4).fill(255);
+      const reads = [];
+      for (let column = Math.floor(left / columnWidth); column * columnWidth < right; column++) {
+        const offset = start + (column * height + top) * columnWidth * 6;
+        reads.push(file.slice(offset, offset + outHeight * columnWidth * 6).arrayBuffer().then(buffer => {
+          const samples = new Uint16Array(buffer, 0, buffer.byteLength >> 1);
+          const [x0, x1] = [Math.max(left, column * columnWidth), Math.min(right, (column + 1) * columnWidth)];
+          for (let y = 0; y < outHeight; y++)
+            for (let x = x0; x < x1; x++) {
+              const from = (y * columnWidth + x - column * columnWidth) * 3, to = (y * outWidth + x - left) * 4;
+              rgba[to] = samples[from] >> 4;
+              rgba[to + 1] = samples[from + 1] >> 4;
+              rgba[to + 2] = samples[from + 2] >> 4;
+            }
+        }));
+      }
+      await Promise.all(reads);
+      return createImageBitmap(new ImageData(rgba, outWidth, outHeight));
+    },
+  };
+}
+async function openVMS(files, index) {
+  const ini = parseINI(await index.text());
+  const vmu = !!ini["Uncompressed Virtual Microscope Specimen"];
+  const group = ini["Virtual Microscope Specimen"] ?? ini["Uncompressed Virtual Microscope Specimen"];
+  if (!group) throw new Error(`${index.name} is not a Hamamatsu VMS or VMU file`);
+  const file = name => files.get(String(name).toLowerCase()) ?? (() => { throw new Error(`${name} is missing: a ${vmu ? "VMU" : "VMS"} slide is a folder, so use Open folder`); })();
+  const [columns, rows] = vmu ? [1, 1] : [Number(group.NoJpegColumns), Number(group.NoJpegRows)];
+  if (!(columns >= 1 && rows >= 1)) throw new Error(`${index.name} does not say how many images it has`);
+  // ImageFile, ImageFile(z), ImageFile(x,y) or ImageFile(z,x,y)
+  const names = [];
+  for (const [key, value] of Object.entries(group)) {
+    const suffix = key.match(/^ImageFile(?:\(([-\d,\s]*)\))?$/);
+    if (!suffix) continue;
+    const numbers = suffix[1] ? suffix[1].split(",").map(Number) : [];
+    const [layer, column, row] = numbers.length === 1 ? [numbers[0], 0, 0] : numbers.length === 2 ? [0, ...numbers] : numbers.length === 3 ? numbers : [0, 0, 0];
+    if (layer === 0 && column < columns && row < rows) names[row * columns + column] = value;
+  }
+  if (names.filter(Boolean).length !== columns * rows) throw new Error(`${index.name} does not name all its images`);
+  const read = vmu ? image => ngrLevel(file(image)) : image => { const jpeg = file(image); return jpegLevel(jpeg, 0, jpeg.size); };
+  const images = await Promise.all(names.map(read));
+  // the grid's images placed side by side: their widths along the first row, heights down the first column
+  const xs = [0], ys = [0];
+  for (let c = 0; c < columns; c++) xs.push(xs[c] + images[c].getWidth());
+  for (let r = 0; r < rows; r++) ys.push(ys[r] + images[r * columns].getHeight());
+  const [width, height] = [xs[columns], ys[rows]];
+  const base = images.length === 1 ? images[0] : compositeLevel(width, height, images.map((image, i) => ({image, x: xs[i % columns], y: ys[Math.floor(i / columns)]})));
+  const levels = [{image: base, downsample: 1}];
+  if (group.MapFile) {
+    const map = await read(group.MapFile);
+    levels.push({image: map, downsample: width / map.getWidth()});
+  }
+  // the map may still be large: smaller copies of it serve zoomed-out views
+  while (Math.max(levels.at(-1).image.getWidth(), levels.at(-1).image.getHeight()) > 4096) {
+    const image = reducedLevel(levels.at(-1).image, 4);
+    levels.push({image, downsample: width / image.getWidth()});
+  }
+  const {source, drawRegion} = pyramidSource(width, height, levels, readLevel);
+
+  const physical = Number(group.PhysicalWidth);
+  const mpp = physical > 0 ? physical / (1000 * width) : null;
+  const metadata = metadataRows({
+    format: vmu ? "Hamamatsu VMU, uncompressed" : "Hamamatsu VMS, JPEG", width, height, mpp, levels: levels.length,
+    bytes: [...files.values()].reduce((sum, file) => sum + file.size, 0), objective: Number(group.SourceLens) || null, original: group.Reference,
+  });
+  const macro = group.MacroImage && files.get(group.MacroImage.toLowerCase());
+  const associated = macro ? [["macro", macro.slice(0, macro.size, "image/jpeg")]] : [];
+  return {width, height, mpp, metadata, associated, inferenceMpp: mpp, image: regionReader(drawRegion), drawRegion, source};
+}
+
+// a read-only SQLite reader over a file, page by page: tables are walked or searched by rowid, and an index on a text column
+// finds a row by its key without reading the table. Enough for Sakura's SVSlide files; WITHOUT ROWID tables are not read
+const SQLITE_PAGE_CACHE = 512;
+async function openSQLite(file) {
+  const head = new Uint8Array(await file.slice(0, 100).arrayBuffer());
+  if (new TextDecoder().decode(head.subarray(0, 15)) !== "SQLite format 3") return null;
+  const pageSize = (head[16] << 8 | head[17]) === 1 ? 65536 : head[16] << 8 | head[17];
+  const usable = pageSize - head[20];
+  if (head[56] > 1) throw new Error("SQLite files in UTF-16 are not supported");
+  const pages = new Map();
+  const page = number => {
+    let read = pages.get(number);
+    pages.delete(number);
+    read ??= file.slice((number - 1) * pageSize, number * pageSize).arrayBuffer().then(buffer => new Uint8Array(buffer));
+    pages.set(number, read);
+    if (pages.size > SQLITE_PAGE_CACHE) pages.delete(pages.keys().next().value);
+    return read;
+  };
+  const varint = (bytes, at) => {
+    let value = 0;
+    for (let i = 0; i < 8; i++) {
+      value = value * 128 + (bytes[at + i] & 127);
+      if (!(bytes[at + i] & 128)) return [value, at + i + 1];
+    }
+    return [value * 256 + bytes[at + 8], at + 9];
+  };
+  const u32 = (bytes, at) => (bytes[at] << 24 | bytes[at + 1] << 16 | bytes[at + 2] << 8 | bytes[at + 3]) >>> 0;
+  // a cell's payload: the part on its page, then its overflow pages unless only the start is wanted
+  async function payload(bytes, at, size, index, start = false) {
+    const most = index ? Math.floor((usable - 12) * 64 / 255) - 23 : usable - 35;
+    if (size <= most) return bytes.subarray(at, at + size);
+    const least = Math.floor((usable - 12) * 32 / 255) - 23;
+    const local = least + (size - least) % (usable - 4) <= most ? least + (size - least) % (usable - 4) : least;
+    if (start) return bytes.subarray(at, at + local);
+    const out = new Uint8Array(size);
+    out.set(bytes.subarray(at, at + local));
+    for (let filled = local, next = u32(bytes, at + local); filled < size && next; ) {
+      const overflow = await page(next);
+      const part = Math.min(size - filled, usable - 4);
+      out.set(overflow.subarray(4, 4 + part), filled);
+      filled += part;
+      next = u32(overflow, 0);
+    }
+    return out;
+  }
+  // a record's values: null, numbers, text or bytes
+  const record = bytes => {
+    const [headerSize] = varint(bytes, 0), types = [];
+    for (let at = varint(bytes, 0)[1]; at < headerSize;) { const [type, next] = varint(bytes, at); types.push(type); at = next; }
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), values = [];
+    let at = headerSize;
+    for (const type of types) {
+      if (type === 0) values.push(null);
+      else if (type >= 1 && type <= 6) {
+        const size = [0, 1, 2, 3, 4, 6, 8][type];
+        let value = 0;
+        for (let i = 0; i < size; i++) value = value * 256 + bytes[at + i];
+        if (bytes[at] & 128) value -= 2 ** (8 * size);
+        values.push(value);
+        at += size;
+      } else if (type === 7) { values.push(view.getFloat64(at)); at += 8; }
+      else if (type === 8 || type === 9) values.push(type - 8);
+      else if (type >= 12) {
+        const size = (type - 12) >> 1;
+        values.push(type % 2 ? new TextDecoder().decode(bytes.subarray(at, at + size)) : bytes.subarray(at, at + size));
+        at += size;
+      }
+    }
+    return values;
+  };
+  // every row of a table b-tree, as [rowid, values], in rowid order; with `start`, only the values on the row's page are read
+  async function* rows(root, start = false) {
+    const bytes = await page(root), base = root === 1 ? 100 : 0, kind = bytes[base];
+    const count = bytes[base + 3] << 8 | bytes[base + 4];
+    const cells = Array.from({length: count}, (_, i) => bytes[base + (kind === 5 ? 12 : 8) + i * 2] << 8 | bytes[base + (kind === 5 ? 12 : 8) + i * 2 + 1]);
+    if (kind === 5) {
+      for (const cell of cells) yield* rows(u32(bytes, cell), start);
+      yield* rows(u32(bytes, base + 8), start);
+    } else if (kind === 13) {
+      for (const cell of cells) {
+        const [size, afterSize] = varint(bytes, cell), [rowid, at] = varint(bytes, afterSize);
+        yield [rowid, record(await payload(bytes, at, size, false, start))];
+      }
+    } else throw new Error("SQLite table page of an unknown kind");
+  }
+  // the row with this rowid, or null
+  async function row(root, rowid) {
+    for (let number = root; ;) {
+      const bytes = await page(number), base = number === 1 ? 100 : 0, kind = bytes[base];
+      const count = bytes[base + 3] << 8 | bytes[base + 4], cellAt = i => bytes[base + (kind === 5 ? 12 : 8) + i * 2] << 8 | bytes[base + (kind === 5 ? 12 : 8) + i * 2 + 1];
+      if (kind === 5) {
+        let next = u32(bytes, base + 8);
+        for (let i = 0; i < count; i++) if (rowid <= varint(bytes, cellAt(i) + 4)[0]) { next = u32(bytes, cellAt(i)); break; }
+        number = next;
+      } else if (kind === 13) {
+        for (let i = 0; i < count; i++) {
+          const [size, afterSize] = varint(bytes, cellAt(i)), [id, start] = varint(bytes, afterSize);
+          if (id === rowid) return record(await payload(bytes, start, size, false));
+        }
+        return null;
+      } else throw new Error("SQLite table page of an unknown kind");
+    }
+  }
+  // every key of an index b-tree, as its values (the indexed columns, then the rowid), in key order
+  async function* keys(root) {
+    const bytes = await page(root), kind = bytes[0];
+    const count = bytes[3] << 8 | bytes[4];
+    const cells = Array.from({length: count}, (_, i) => bytes[(kind === 2 ? 12 : 8) + i * 2] << 8 | bytes[(kind === 2 ? 12 : 8) + i * 2 + 1]);
+    for (const cell of cells) {
+      if (kind === 2) yield* keys(u32(bytes, cell));
+      const [size, start] = varint(bytes, kind === 2 ? cell + 4 : cell);
+      yield record(await payload(bytes, start, size, true));
+    }
+    if (kind === 2) yield* keys(u32(bytes, 8));
+  }
+  // the rowid of the first key equal to `key` in its first column (text, compared as bytes), or null
+  async function lookup(root, key) {
+    for (let number = root; ;) {
+      const bytes = await page(number), kind = bytes[0];
+      const count = bytes[3] << 8 | bytes[4], cellAt = i => bytes[(kind === 2 ? 12 : 8) + i * 2] << 8 | bytes[(kind === 2 ? 12 : 8) + i * 2 + 1];
+      let next = kind === 2 ? u32(bytes, 8) : null;
+      for (let i = 0; i < count; i++) {
+        const cell = cellAt(i), [size, start] = varint(bytes, kind === 2 ? cell + 4 : cell);
+        const values = record(await payload(bytes, start, size, true));
+        if (values[0] === key) return values.at(-1);
+        if (values[0] > key) { next = kind === 2 ? u32(bytes, cell) : null; break; }
+      }
+      if (next === null) return null;
+      number = next;
+    }
+  }
+  // the schema: each table's root page and column names (from its CREATE TABLE), and each index's root page and table
+  const tables = new Map(), indexes = [];
+  for await (const [, [type, name, table, root, sql]] of rows(1)) {
+    if (type === "table" && sql) tables.set(name.toLowerCase(), {root, columns: sqlColumns(sql)});
+    else if (type === "index" && root) indexes.push({table: table.toLowerCase(), root, sql});
+  }
+  // a table's rows as objects; an INTEGER PRIMARY KEY column holds the rowid
+  async function* objects(name) {
+    const table = tables.get(name.toLowerCase());
+    if (!table) throw new Error(`the file has no ${name} table`);
+    for await (const [rowid, values] of rows(table.root))
+      yield Object.fromEntries(table.columns.map(({name, rowid: alias}, i) => [name, alias ? rowid : values[i] ?? null]));
+  }
+  return {tables, indexes, objects, rows, row, lookup, keys};
+}
+// a CREATE TABLE statement's column names, and which is the rowid's alias
+function sqlColumns(sql) {
+  const body = sql.slice(sql.indexOf("(") + 1, sql.lastIndexOf(")"));
+  const parts = [];
+  let depth = 0, current = "";
+  for (const char of body) {
+    if (char === "(") depth++;
+    if (char === ")") depth--;
+    if (char === "," && !depth) { parts.push(current); current = ""; } else current += char;
+  }
+  parts.push(current);
+  return parts.map(part => part.trim())
+    .filter(part => !/^(constraint|primary|unique|check|foreign)\b/i.test(part))
+    .map(part => {
+      const name = part.match(/^("(?:[^"]|"")*"|\[[^\]]*\]|`[^`]*`|\S+)/)[1].replace(/^["[`]|["\]`]$/g, "");
+      return {name, rowid: /^\S+\s+integer\s+primary\s+key/i.test(part.replace(/^("(?:[^"]|"")*"|\[[^\]]*\]|`[^`]*`)/, "x"))};
+    });
+}
+
+// a Sakura SVSlide file is an SQLite database. Each tile is three gray JPEGs, red, green and blue, stored under an id
+// "T;x|y;downsample;colour;focal plane" in a table the DataManagerSQLiteConfigXPO table names; the label, macro and thumbnail photos
+// are JPEGs in the slide's tables. The middle focal plane is read. The layout follows OpenSlide's sakura reader
+const SAKURA_TILE_CACHE = 64;
+async function openSakura(file) {
+  const db = await openSQLite(file);
+  if (!db) throw new Error("not an SQLite file");
+  let tableName = null;
+  for await (const row of db.objects("DataManagerSQLiteConfigXPO")) tableName ??= row.TableName;
+  const table = db.tables.get(String(tableName).toLowerCase());
+  if (!table) throw new Error("the slide's tile table is missing");
+  const idColumn = table.columns.findIndex(({name}) => name.toLowerCase() === "id"), dataColumn = table.columns.findIndex(({name}) => name.toLowerCase() === "data");
+  // the id index, if there is one, finds a tile's row; else every row's id is read once
+  const index = db.indexes.find(index => index.table === String(tableName).toLowerCase() && (!index.sql || /\(\s*["[`]?id["\]`]?\s*(,|\))/i.test(index.sql)));
+  const ids = [], rowids = new Map();
+  if (index) for await (const key of db.keys(index.root)) ids.push(key[0]);
+  else for await (const [rowid, values] of db.rows(table.root, true)) { rowids.set(values[idColumn], rowid); ids.push(values[idColumn]); }
+  const data = async id => {
+    const rowid = index ? await db.lookup(index.root, id) : rowids.get(id);
+    if (rowid == null) return null;
+    return (await db.row(table.root, rowid))?.[dataColumn] ?? null;
+  };
+  const text = value => typeof value === "string" ? value : value ? new TextDecoder().decode(value) : null;
+  if (text(await data("++MagicBytes"))?.replace(/\0+$/, "") !== "SVGigaPixelImage") throw new Error("not a Sakura SVSlide file");
+  const header = await data("Header");
+  if (!header || header.length < 20) throw new Error("the slide has no header");
+  const headerView = new DataView(header.buffer, header.byteOffset, header.byteLength);
+  const [tileSize, width, height, planes] = [0, 4, 8, 16].map(at => headerView.getUint32(at, true));
+  const plane = Math.floor(planes / 2) + planes % 2 - 1;
+  // the levels are the downsamples tiles exist at
+  const downsamples = [...new Set(ids.map(id => id?.match?.(/^T;\d+\|\d+;(\d+);[0-2];0$/)?.[1]).filter(Boolean).map(Number))]
+    .filter(downsample => downsample > 0 && !(downsample & (downsample - 1))).sort((a, b) => a - b);
+  if (!downsamples.length) throw new Error("the slide has no tiles");
+  const decoded = new Map(), key = ++imageCount;
+  const tile = (downsample, column, row) => {
+    const id = `${key}/${downsample}/${column}/${row}`;
+    let bitmap = decoded.get(id);
+    decoded.delete(id);
+    bitmap ??= (async () => {
+      const channels = await Promise.all([0, 1, 2].map(async colour => {
+        const jpeg = await data(`T;${column * tileSize * downsample}|${row * tileSize * downsample};${downsample};${colour};${plane}`);
+        if (!jpeg) return null;
+        const bitmap = await createImageBitmap(new Blob([jpeg], {type: "image/jpeg"}), {colorSpaceConversion: "none"});
+        const context = new OffscreenCanvas(tileSize, tileSize).getContext("2d", {willReadFrequently: true});
+        context.drawImage(bitmap, 0, 0);
+        bitmap.close();
+        return context.getImageData(0, 0, tileSize, tileSize).data;
+      }));
+      if (channels.some(channel => !channel)) return null;  // a tile not scanned
+      const rgba = new Uint8ClampedArray(tileSize * tileSize * 4);
+      for (let i = 0; i < rgba.length; i += 4) [rgba[i], rgba[i + 1], rgba[i + 2], rgba[i + 3]] = [channels[0][i], channels[1][i], channels[2][i], 255];
+      return createImageBitmap(new ImageData(rgba, tileSize, tileSize));
+    })();
+    bitmap.catch(() => decoded.delete(id));
+    decoded.set(id, bitmap);
+    if (decoded.size > SAKURA_TILE_CACHE) decoded.delete(decoded.keys().next().value);
+    return bitmap;
+  };
+  const levels = downsamples.map(downsample => {
+    const [levelWidth, levelHeight] = [Math.floor(width / downsample), Math.floor(height / downsample)];
+    return {downsample, image: {
+      getWidth: () => levelWidth, getHeight: () => levelHeight,
+      async read(left, top, right, bottom) {
+        const canvas = new OffscreenCanvas(right - left, bottom - top), context = canvas.getContext("2d");
+        context.fillStyle = "white";
+        context.fillRect(0, 0, right - left, bottom - top);
+        const reads = [];
+        for (let row = Math.floor(top / tileSize); row * tileSize < bottom; row++)
+          for (let column = Math.floor(left / tileSize); column * tileSize < right; column++)
+            reads.push(tile(downsample, column, row).then(bitmap => bitmap && context.drawImage(bitmap, column * tileSize - left, row * tileSize - top)));
+        await Promise.all(reads);
+        return canvas.transferToImageBitmap();
+      },
+    }};
+  });
+  const {source, drawRegion} = pyramidSource(width, height, levels, readLevel);
+
+  // the slide's and its scan's rows, and the photos they point to
+  const first = async name => { try { for await (const row of db.objects(name)) return row; } catch {} return null; };
+  const slide = await first("SVSlideDataXPO"), scan = await first("SVHRScanDataXPO");
+  const mpp = Number(scan?.ResolutionMmPerPix) * 1000 || null;
+  const metadata = metadataRows({
+    format: "Sakura SVSlide, JPEG", width, height, mpp, levels: levels.length, bytes: file.size,
+    objective: Number(scan?.NominalLensMagnification) || null, scanned: text(slide?.Date), original: text(slide?.SlideId),
+    software: text(await data("++VersionBytes"))?.replace(/\0+$/, ""),
+  });
+  const associated = [];
+  const images = db.tables.has("svscannedimagedataxpo") ? await (async () => { const all = new Map(); for await (const row of db.objects("SVScannedImageDataXPO")) all.set(row.OID, row.Image); return all; })() : new Map();
+  for (const [name, jpeg] of [["label", images.get(slide?.m_labelScan)], ["macro", images.get(slide?.m_overviewScan)], ["thumbnail", scan?.ThumbnailImage]])
+    if (jpeg instanceof Uint8Array && jpeg.length) associated.push([name, new Blob([jpeg], {type: "image/jpeg"})]);
+  return {width, height, mpp, metadata, associated, inferenceMpp: mpp, image: regionReader(drawRegion), drawRegion, source};
+}
+
 // slides are listed at once, and each is read when first shown
 const slideName = file => file.name.replace(/\.[^.]+$/, "").replace(/\.ome$/i, "");
-const openEntry = entry => entry.opening ??= (entry.mrxs ? openMRXS(entry.mrxs) : entry.dicom ? openDICOM(entry.dicom) : /\.ndpi$/i.test(entry.file.name) ? openNDPI(entry.file) : openTIFF(entry.file)).then(opened => Object.assign(entry, opened));
+const openEntry = entry => entry.opening ??= (entry.mrxs ? openMRXS(entry.mrxs) : entry.dicom ? openDICOM(entry.dicom) : entry.vms ? openVMS(entry.vms, entry.index) : /\.ndpi$/i.test(entry.file.name) ? openNDPI(entry.file) : /\.svslide$/i.test(entry.file.name) ? openSakura(entry.file) : openTIFF(entry.file)).then(opened => Object.assign(entry, opened));
 // an MRXS slide is the folder holding Slidedat.ini, named after it; the .mrxs file beside that folder is not needed
 const hasSlidedat = files => files.some(file => file.name.toLowerCase() === "slidedat.ini");
 const mrxsEntry = (name, files) => ({name, mrxs: new Map(files.map(file => [file.name.toLowerCase(), file]))});
 // a DICOM slide is the folder holding its .dcm files, named after it
 const isDICOM = name => /\.dcm$/i.test(name);
 const dicomEntry = (name, files) => ({name, dicom: files.filter(file => isDICOM(file.name))});
-// the slide a folder's own files make, if any: MRXS (Slidedat.ini) or DICOM (.dcm files)
-const folderSlide = (name, files) => hasSlidedat(files) ? mrxsEntry(name, files) : files.some(file => isDICOM(file.name)) ? dicomEntry(name, files) : null;
-// DICOM files picked or dropped on their own are one slide, named for what their names share
+// a Hamamatsu VMS or VMU slide is its index file and the images it names, in one folder
+const isVMS = name => /\.(vms|vmu)$/i.test(name);
+const vmsEntry = (index, files) => ({name: slideName(index), index, vms: new Map(files.map(file => [file.name.toLowerCase(), file]))});
+// the slide a folder's own files make, if any: MRXS (Slidedat.ini), Hamamatsu VMS/VMU (an index file) or DICOM (.dcm files)
+const folderSlide = (name, files) => hasSlidedat(files) ? mrxsEntry(name, files) : files.some(file => isVMS(file.name)) ? vmsEntry(files.find(file => isVMS(file.name)), files)
+  : files.some(file => isDICOM(file.name)) ? dicomEntry(name, files) : null;
+// DICOM files picked or dropped on their own are one slide, named for what their names share; so are a VMS or VMU slide's
 function looseDICOM(files) {
+  if (files.some(file => isVMS(file.name))) return files.filter(file => isVMS(file.name)).map(index => vmsEntry(index, files));  // a VMS slide's files, picked together
   const names = files.filter(file => isDICOM(file.name)).map(slideName);
   if (!names.length) return [];
   let shared = names[0];
@@ -2569,7 +2943,7 @@ function addSlideFiles(files, from, mrxsEntries = []) {
   if (!added.length) {
     const mrxs = files.find(file => /\.mrxs$/i.test(file.name));
     $("loading").hidden = !from && !mrxs;
-    $("loading").textContent = mrxs ? `an MRXS slide is a folder: use Open folder on the folder holding ${mrxs.name} and its ${slideName(mrxs)} folder` : `no TIFF, SVS, NDPI, SCN, BIF, MRXS or DICOM slides in ${from}`;
+    $("loading").textContent = mrxs ? `an MRXS slide is a folder: use Open folder on the folder holding ${mrxs.name} and its ${slideName(mrxs)} folder` : `no TIFF, SVS, NDPI, SCN, BIF, SVSlide, MRXS, VMS, VMU or DICOM slides in ${from}`;
     return;
   }
   for (const entry of added) {
@@ -2598,7 +2972,7 @@ $("open-slide-folder").addEventListener("click", async () => {
     const folder = await showDirectoryPicker();
     const [files, mrxs] = [[], []];
     for await (const entry of folder.values()) {
-      if (entry.kind === "file" && /\.(tiff?|btf|tf8|svs|ndpi|scn|bif|mrxs)$/i.test(entry.name) || entry.name.toLowerCase() === "slidedat.ini") files.push(await entry.getFile());
+      if (entry.kind === "file" && /\.(tiff?|btf|tf8|svs|ndpi|scn|bif|svslide|mrxs)$/i.test(entry.name) || entry.name.toLowerCase() === "slidedat.ini") files.push(await entry.getFile());
       else if (entry.kind === "directory") { const slide = folderSlide(entry.name, await handleFiles(entry)); if (slide) mrxs.push(slide); }
     }
     const own = folderSlide(folder.name, await handleFiles(folder));  // the MRXS or DICOM folder itself was picked
@@ -3445,8 +3819,8 @@ window.addEventListener("drop", async event => {
   // every item must be read before the first await, after which the drop data is gone
   const dropped = [...event.dataTransfer.items].map(item => [item.getAsFileSystemHandle?.().catch(() => null), item.webkitGetAsEntry?.(), item.getAsFile()]);
   // slides first, so GeoJSON dropped with a slide lands on it
-  await addSlideFiles(dropped.map(([, , file]) => file).filter(file => file && (isTIFF(file.name) || isDICOM(file.name))));
-  for (const [handlePromise, entry, file] of dropped.filter(([, , file]) => !(file && (isTIFF(file.name) || isDICOM(file.name))))) {
+  await addSlideFiles(dropped.map(([, , file]) => file).filter(file => file && (isTIFF(file.name) || isDICOM(file.name) || isVMS(file.name))));
+  for (const [handlePromise, entry, file] of dropped.filter(([, , file]) => !(file && (isTIFF(file.name) || isDICOM(file.name) || isVMS(file.name))))) {
     const handle = await handlePromise;
     const {files, mrxs} = entry?.isDirectory ? await droppedFolder(handle, entry) : {files: [], mrxs: []};
     if (files.some(file => isTIFF(file.name)) || mrxs.length) addSlideFiles(files, entry.name, mrxs);

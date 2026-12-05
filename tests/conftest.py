@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 from playwright.sync_api import Page
 
-from slides import pattern, write_dicom, write_leica, write_mrxs, write_ndpi, write_philips, write_tiff, write_ventana
+from slides import pattern, write_dicom, write_sakura, write_vms, write_vmu, write_leica, write_mrxs, write_ndpi, write_philips, write_tiff, write_ventana
 
 ROOT = Path(__file__).parent.parent
 PAGES = ["slide-viewer.html", "slide-annotator.html"]
@@ -165,6 +165,25 @@ def codec_tiffs(tmp_path_factory) -> dict[str, tuple[Path, list[np.ndarray]]]:
     codecs = {"zstd": None, "webp": {"lossless": True}, "jpegxl": {"lossless": True}, "jpegxr": {"level": 1.0}, "jpeg2000": {"reversible": True}}
     return {name: (folder / f"{name}.tiff", write_tiff(folder / f"{name}.tiff", pattern(700, 900, 13), 2, subifds=False, compression=name, compressionargs=args))
             for name, args in codecs.items()}
+
+
+@pytest.fixture(scope="session")
+def hamamatsu_folders(tmp_path_factory) -> dict[str, Path]:
+    """Hamamatsu VMS (a 2 x 2 grid of JPEGs, a map and a macro photo) and VMU (NGR images) slide folders."""
+    root = tmp_path_factory.mktemp("hamamatsu")
+    write_vms(root / "vms", pattern(768, 1088, 14), ([576], [448]), macro=pattern(50, 120, 3))
+    write_vmu(root / "vmu", pattern(500, 640, 15))
+    return {"vms": root / "vms" / "slide.vms", "vmu": root / "vmu" / "slide.vmu"}
+
+
+@pytest.fixture(scope="session")
+def sakura(tmp_path_factory) -> dict[str, Path]:
+    """Sakura SVSlide databases: with an id index, three focal planes and a tile never scanned; and with no index, on bigger pages."""
+    folder = tmp_path_factory.mktemp("sakura")
+    photos = dict(label=pattern(60, 100, 17), macro=pattern(80, 200, 18), thumbnail=pattern(70, 100, 19))
+    write_sakura(folder / "indexed.svslide", pattern(700, 1000, 16), 3, focal_planes=3, missing={(1, 1)}, **photos)
+    write_sakura(folder / "scanned.svslide", pattern(700, 1000, 16), 3, index=False, page_size=4096, **photos)
+    return {"indexed": folder / "indexed.svslide", "scanned": folder / "scanned.svslide"}
 
 
 @pytest.fixture(scope="session")

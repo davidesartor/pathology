@@ -96,6 +96,36 @@ def test_dicom_files_picked_on_their_own(app: Page, dicoms):
     assert app.evaluate("[slides.length, slide.width, slide.height]") == [1, 1300, 1000]
 
 
+@pytest.mark.parametrize("name, tolerance", [("vms", 3), ("vmu", 0)])
+def test_hamamatsu_vms_vmu_match_openslide(app: Page, hamamatsu_folders, name, tolerance):
+    """A VMS or VMU slide's folder reads as OpenSlide reads it: the grid of images joined, the map as a lower level, the macro photo.
+    OpenSlide shrinks VMS JPEGs while decoding them, where the pages shrink the decoded image, so lower levels may differ a little."""
+    index = hamamatsu_folders[name]
+    reference = openslide.OpenSlide(index)
+    open_folder(app, index.parent)
+    assert app.evaluate("[slide.width, slide.height, slide.mpp]") == [*reference.dimensions, pytest.approx(0.5)]
+    assert sorted(app.evaluate("slide.associated.map(([name]) => name)")) == sorted(reference.associated_images)
+    assert dict(app.evaluate("slide.metadata"))["Format"].startswith(f"Hamamatsu {name.upper()}")
+    got = read_tile(app, 1, 1, 0)[..., :3].astype(int)
+    want = np.asarray(reference.read_region((TILE, 0), 0, got.shape[1::-1]))[..., :3].astype(int)
+    assert np.abs(got - want).mean() <= 0.01, "level 0 decodes as OpenSlide decodes it"
+    assert_tiles_match_openslide(app, reference, tolerance)
+
+
+@pytest.mark.parametrize("name", ["indexed", "scanned"])
+def test_sakura_matches_openslide(app: Page, sakura, name):
+    """A Sakura SVSlide database reads as OpenSlide reads it: each tile's red, green and blue JPEGs, found through the id index or
+    by reading the table, from the middle focal plane, with the label, macro and thumbnail photos."""
+    path = sakura[name]
+    reference = openslide.OpenSlide(path)
+    open_files(app, path)
+    assert app.evaluate("[slide.width, slide.height, slide.mpp]") == [*reference.dimensions, pytest.approx(0.25)]
+    assert sorted(app.evaluate("slide.associated.map(([name]) => name)")) == sorted(reference.associated_images)
+    rows = dict(app.evaluate("slide.metadata"))
+    assert rows["Format"] == "Sakura SVSlide, JPEG" and rows["Levels"] == "3" and rows["Objective"] == "20×" and rows["Original name"] == "S-1"
+    assert_tiles_match_openslide(app, reference, 0)
+
+
 @pytest.mark.parametrize("name", ["plain", "large"])
 def test_ndpi_tiles_match_openslide(app: Page, ndpis, name):
     """Each level's screen tiles are its restart intervals decoded as OpenSlide decodes them, past 4 GB too; other focal planes are skipped."""

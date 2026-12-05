@@ -461,3 +461,112 @@ def write_dicom(folder: Path, image: UInt8[np.ndarray, "H W 3"], levels: int, ti
     for name, ds in files:
         ds.save_as(folder / name, enforce_file_format=True)
     return pyramid
+
+
+def write_vms(folder: Path, image: UInt8[np.ndarray, "H W 3"], splits: tuple[list[int], list[int]], restart: int = 8, mpp: float = 0.5,
+              optimisation: bool = True, macro: np.ndarray | None = None) -> np.ndarray:
+    """Hamamatsu VMS: the image cut at `splits` (x, y) into a grid of baseline JPEGs with a restart marker every `restart` 8 px MCUs,
+    whose widths must all be whole intervals, a map JPEG at 1/4, an optimisation file listing where each row of intervals starts, and
+    a macro photo. Returns the map's pixels."""
+    folder.mkdir(parents=True, exist_ok=True)
+    xs, ys = [0, *splits[0], image.shape[1]], [0, *splits[1], image.shape[0]]
+    lines = ["[Virtual Microscope Specimen]", "NoLayers=1", f"NoJpegColumns={len(xs) - 1}", f"NoJpegRows={len(ys) - 1}"]
+    opt = bytearray()
+    for row in range(len(ys) - 1):
+        for column in range(len(xs) - 1):
+            piece = image[ys[row]:ys[row + 1], xs[column]:xs[column + 1]]
+            blob = jpeg(piece, restart)
+            name = "slide.jpg" if row == column == 0 else f"slide({column},{row}).jpg"
+            (folder / name).write_bytes(blob)
+            lines.append(f"ImageFile{'' if row == column == 0 else f'({column},{row})'}={name}")
+            starts, across = mcu_starts(blob), piece.shape[1] // (8 * restart)
+            for start in starts[::across]:
+                opt += struct.pack("<Q", start).ljust(40, b"\0")
+    small = halve(halve(image))
+    across = -(-small.shape[1] // 8)
+    (folder / "slide_map2.jpg").write_bytes(jpeg(small, max(d for d in range(1, 9) if across % d == 0)))  # OpenSlide wants restart markers here too
+    lines += ["MapFile=slide_map2.jpg", "SourceLens=20.000000", f"PhysicalWidth={round(image.shape[1] * mpp * 1000)}",
+              f"PhysicalHeight={round(image.shape[0] * mpp * 1000)}", "Reference=synthetic"]
+    if optimisation:
+        (folder / "slide.opt").write_bytes(bytes(opt))
+        lines.append("OptimisationFile=slide.opt")
+    if macro is not None:
+        (folder / "slide_macro.jpg").write_bytes(jpeg(macro))
+        lines.append("MacroImage=slide_macro.jpg")
+    (folder / "slide.vms").write_text("\r\n".join(lines) + "\r\n")
+    return small
+
+
+def write_vmu(folder: Path, image: UInt8[np.ndarray, "H W 3"], column_width: int = 32, mpp: float = 0.5) -> np.ndarray:
+    """Hamamatsu VMU: NGR images of 12-bit RGB (the 8-bit pixels shifted up, with noise in the low bits) stored in columns
+    `column_width` px wide, full size and a map at 1/4. Returns the map's pixels."""
+    folder.mkdir(parents=True, exist_ok=True)
+
+    def ngr(path: Path, pixels: np.ndarray) -> None:
+        height, width = pixels.shape[:2]
+        assert width % column_width == 0
+        samples = (pixels.astype(np.uint16) << 4) | (np.arange(pixels.size, dtype=np.uint16).reshape(pixels.shape) % 16)
+        columns = rearrange(samples, "h (n w) c -> n h w c", w=column_width)
+        header = b"GN" + bytes(2) + struct.pack("<iii", width, height, column_width) + bytes(8) + struct.pack("<i", 32)
+        path.write_bytes(header.ljust(32, b"\0") + columns.astype("<u2").tobytes())
+
+    ngr(folder / "slide.ngr", image)
+    small = halve(halve(image))
+    ngr(folder / "slide_map.ngr", small)
+    lines = ["[Uncompressed Virtual Microscope Specimen]", "NoLayers=1", "ImageFile=slide.ngr", "MapFile=slide_map.ngr", "BitsPerPixel=36",
+             "PixelOrder=RGB", "SourceLens=40.000000", f"PhysicalWidth={round(image.shape[1] * mpp * 1000)}", f"PhysicalHeight={round(image.shape[0] * mpp * 1000)}"]
+    (folder / "slide.vmu").write_text("\r\n".join(lines) + "\r\n")
+    return small
+
+
+def write_sakura(path: Path, image: UInt8[np.ndarray, "H W 3"], levels: int, tile: int = 256, page_size: int = 1024, index: bool = True,
+                 focal_planes: int = 1, missing: set[tuple[int, int]] = frozenset(), mpp: float = 0.25, label: np.ndarray | None = None,
+                 macro: np.ndarray | None = None, thumbnail: np.ndarray | None = None) -> list[np.ndarray]:
+    """Sakura SVSlide: an SQLite database whose tile table holds each tile as gray JPEGs of red, green and blue under ids
+    "T;x|y;downsample;colour;plane", padded white; level 0 tiles (column, row) in `missing` are left out. Small pages put the JPEGs
+    on overflow pages; without `index` the tile table has no index on id. Other focal planes hold the image inverted. Returns the levels."""
+    import sqlite3
+
+    pyramid = [image]
+    for _ in range(levels - 1):
+        pyramid.append(halve(pyramid[-1]))
+    path.unlink(missing_ok=True)
+    db = sqlite3.connect(path)
+    db.execute(f"PRAGMA page_size = {page_size}")
+    db.execute('CREATE TABLE "DataManagerSQLiteConfigXPO" ("OID" INTEGER PRIMARY KEY AUTOINCREMENT, "TableName" NVARCHAR(100))')
+    db.execute("INSERT INTO DataManagerSQLiteConfigXPO (TableName) VALUES ('SVGigaPixelImage_Tiles')")
+    db.execute(f'CREATE TABLE "SVGigaPixelImage_Tiles" ("id" TEXT{" PRIMARY KEY" if index else ""}, "data" BLOB)')
+    rows = [("++MagicBytes", b"SVGigaPixelImage"), ("++VersionBytes", b"1.0.0"),
+            ("Header", struct.pack("<IIII", tile, image.shape[1], image.shape[0], 0) + struct.pack("<I", focal_planes) + bytes(12))]
+    middle = focal_planes // 2 + focal_planes % 2 - 1
+    for level, (pixels, downsample) in enumerate(zip(pyramid, [2 ** i for i in range(levels)])):
+        padded = pad(pixels, tile)
+        for row in range(padded.shape[0] // tile):
+            for column in range(padded.shape[1] // tile):
+                if level == 0 and (column, row) in missing:
+                    continue
+                piece = padded[row * tile:(row + 1) * tile, column * tile:(column + 1) * tile]
+                for plane in range(focal_planes):
+                    for colour in range(3):
+                        channel = piece[..., colour] if plane == middle else 255 - piece[..., colour]
+                        buffer = io.BytesIO()
+                        Image.fromarray(np.ascontiguousarray(channel)).save(buffer, "JPEG", quality=95)
+                        rows.append((f"T;{column * tile * downsample}|{row * tile * downsample};{downsample};{colour};{plane}", buffer.getvalue()))
+    db.executemany('INSERT INTO "SVGigaPixelImage_Tiles" VALUES (?, ?)', rows[::-1])  # rowids not in id order
+    db.execute('CREATE TABLE "SVScannedImageDataXPO" ("OID" INTEGER PRIMARY KEY AUTOINCREMENT, "Image" BLOB)')
+    db.execute('CREATE TABLE "SVSlideDataXPO" ("OID" INTEGER PRIMARY KEY AUTOINCREMENT, "SlideId" NVARCHAR(100), "Date" NVARCHAR(100), '
+               '"Description" NVARCHAR(100), "Creator" NVARCHAR(100), "DiagnosisCode" NVARCHAR(100), "Keywords" NVARCHAR(100), '
+               '"m_labelScan" INT, "m_overviewScan" INT)')
+    db.execute('CREATE TABLE "SVHRScanDataXPO" ("OID" INTEGER PRIMARY KEY AUTOINCREMENT, "ParentSlide" INT, "ScanId" NVARCHAR(100), '
+               '"Date" NVARCHAR(100), "Name" NVARCHAR(100), "Description" NVARCHAR(100), "ResolutionMmPerPix" DOUBLE, '
+               '"NominalLensMagnification" DOUBLE, "FocussingMethod" NVARCHAR(100), "ThumbnailImage" BLOB)')
+    photo = lambda picture: None if picture is None else jpeg(picture)
+    db.execute("INSERT INTO SVScannedImageDataXPO (Image) VALUES (?)", (photo(label),))
+    db.execute("INSERT INTO SVScannedImageDataXPO (Image) VALUES (?)", (photo(macro),))
+    db.execute("INSERT INTO SVSlideDataXPO (SlideId, Date, Description, Creator, DiagnosisCode, Keywords, m_labelScan, m_overviewScan) "
+               "VALUES ('S-1', '2024-01-02 03:04:05', '', 'me', '', '', ?, ?)", (1 if label is not None else None, 2 if macro is not None else None))
+    db.execute("INSERT INTO SVHRScanDataXPO (ParentSlide, ScanId, Date, Name, Description, ResolutionMmPerPix, NominalLensMagnification, "
+               "FocussingMethod, ThumbnailImage) VALUES (1, 'scan-1', '', '', '', ?, 20.0, '', ?)", (mpp / 1000, photo(thumbnail)))
+    db.commit()
+    db.close()
+    return pyramid
